@@ -330,7 +330,9 @@ function go(){
   };
 }
 async function upCsv(inp){if(!inp.files.length)return;let fd=new FormData();fd.append("file",inp.files.item(0));let res=await(await fetch("/csv",{method:"POST",body:fd})).json();applyFull(res,"Анализ лога: "+inp.files.item(0).name);}
-let appCfg = {
+</script>
+<script>
+window.appCfg = {
   motors: [
     {id: "8017_KV120_V120", name: "Взлётный: KV120 + V120", mtype: "lift", esc: 5},
     {id: "TMotor_KV170_M260", name: "Маршевый: T-Motor KV170 + M260", mtype: "cruise", esc: 8}
@@ -346,91 +348,59 @@ let appCfg = {
     cruise: {kp_up: 0.40, kp_dn: 0.45, ki_up: 0.34, ki_dn: 0.38, gas_min: 5.0, slew: 55.0, max_temp: 85.0, min_volt: 42.0}
   }
 };
-async function loadCfg(){
-  appCfg = await (await fetch("/config")).json();
-  refreshMainSelectors();
-}
-function refreshMainSelectors(){
-  if(!appCfg) return;
-  let mt = document.getElementById("mtype").value, c = document.getElementById("cat").value;
-  let ms = document.getElementById("motor_sel"), mSel = document.getElementById("m");
-  let mList = appCfg.motors.filter(x => x.mtype === mt);
-  ms.innerHTML = mList.map(x => `<option value="${x.id}" data-esc="${x.esc}">${x.name}</option>`).join("");
+window.refreshMainSelectors = function(){
+  let mt=document.getElementById("mtype").value, c=document.getElementById("cat").value;
+  let ms=document.getElementById("motor_sel"), mSel=document.getElementById("m");
+  let mList=window.appCfg.motors.filter(x=>x.mtype===mt);
+  ms.innerHTML=mList.map(x=>`<option value="${x.id}">${x.name}</option>`).join("");
   if(mList.length){
-    let ei = document.getElementById("esc_idx");
-    if([...ei.options].some(o => o.value === String(mList.at(0).esc))) ei.value = String(mList.at(0).esc);
+    let ei=document.getElementById("esc_idx");
+    if([...ei.options].some(o=>o.value===String(mList.at(0).esc))) ei.value=String(mList.at(0).esc);
   }
-  let pList = appCfg.presets.filter(x => x.mtype === mt && x.cat === c);
-  mSel.innerHTML = pList.map(p => `<option value="${p.id}">${p.name}</option>`).join("") + `<option value="custom">Своя программа теста</option>`;
-  if(pList.length) applyPresetById(pList.at(0).id);
-}
-function applyPresetById(pid){
-  if(!appCfg) return;
-  let p = appCfg.presets.find(x => x.id === pid);
-  if(!p) return;
-  document.getElementById("steps_in").value = p.steps;
-  document.getElementById("hold_in").value = p.hold;
-  document.getElementById("maxc_in").value = p.max_c;
-  document.getElementById("steps_lbl").innerText = p.cat === "noprop" ? "Ступени газа (%):" : "Ступени тяги (Н):";
-}
-function openSettings(){
-  if(!appCfg) return;
-  let mt = document.getElementById("mtype").value;
-  document.getElementById("tune_prof_lbl").innerText = mt === "lift" ? "ВЗЛЁТНЫЙ" : "МАРШЕВЫЙ";
-  let tn = appCfg.tuning[mt];
-  document.getElementById("t_kp_up").value = tn.kp_up; document.getElementById("t_kp_dn").value = tn.kp_dn;
-  document.getElementById("t_ki_up").value = tn.ki_up; document.getElementById("t_ki_dn").value = tn.ki_dn;
-  document.getElementById("t_gas_min").value = tn.gas_min; document.getElementById("t_slew").value = tn.slew;
-  document.getElementById("t_max_temp").value = tn.max_temp; document.getElementById("t_min_volt").value = tn.min_volt;
-  renderEditors();
-  document.getElementById("set_modal").style.display = "block";
-}
-function closeSettings(){ document.getElementById("set_modal").style.display = "none"; }
-function renderEditors(){
-  document.getElementById("ed_presets").innerHTML = appCfg.presets.map((p, i) => `
-    <div style="display:grid;grid-template-columns:2.4fr 115px 115px 2.2fr 68px 75px 34px;gap:6px;align-items:center">
-      <input value="${p.name}" onchange="appCfg.presets.at(${i}).name=this.value" placeholder="Название">
-      <select onchange="appCfg.presets.at(${i}).mtype=this.value"><option value="lift" ${p.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${p.mtype==="cruise"?"selected":""}>Маршевый</option></select>
-      <select onchange="appCfg.presets.at(${i}).cat=this.value"><option value="prop" ${p.cat==="prop"?"selected":""}>С винтом</option><option value="noprop" ${p.cat==="noprop"?"selected":""}>Без винта</option></select>
-      <input value="${p.steps}" onchange="appCfg.presets.at(${i}).steps=this.value" placeholder="Ступени">
-      <input type="number" value="${p.hold}" onchange="appCfg.presets.at(${i}).hold=+this.value" title="Удержание (с)">
-      <input type="number" value="${p.max_c}" onchange="appCfg.presets.at(${i}).max_c=+this.value" title="Отсечка тока (А)">
-      <button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.presets.splice(${i},1);renderEditors()">✕</button>
-    </div>`).join("");
-  document.getElementById("ed_motors").innerHTML = appCfg.motors.map((m, i) => `
-    <div style="display:grid;grid-template-columns:2.5fr 1.8fr 130px 80px 34px;gap:6px;align-items:center">
-      <input value="${m.name}" onchange="appCfg.motors.at(${i}).name=this.value" placeholder="Отображаемое имя">
-      <input value="${m.id}" onchange="appCfg.motors.at(${i}).id=this.value" placeholder="Тег для файла">
-      <select onchange="appCfg.motors.at(${i}).mtype=this.value"><option value="lift" ${m.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${m.mtype==="cruise"?"selected":""}>Маршевый</option></select>
-      <input type="number" value="${m.esc}" onchange="appCfg.motors.at(${i}).esc=+this.value" title="ESC ID">
-      <button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.motors.splice(${i},1);renderEditors()">✕</button>
-    </div>`).join("");
-}
-function addPreset(){ appCfg.presets.push({id:"p"+Date.now(), name:"Новый пресет", mtype:document.getElementById("mtype").value, cat:document.getElementById("cat").value, steps:"20, 40, 20", hold:5, max_c:50}); renderEditors(); }
-function addMotor(){ appCfg.motors.push({id:"Motor_"+Date.now(), name:"Новый мотор", mtype:document.getElementById("mtype").value, esc:5}); renderEditors(); }
-async function saveSettings(){
-  document.querySelectorAll("#ed_presets > div").forEach((row, i) => {
-    let els = row.querySelectorAll("input, select");
-    let p = appCfg.presets.at(i);
-    if(els.length>=6 && p){
-      p.name = els.item(0).value; p.mtype = els.item(1).value;
-      p.cat = els.item(2).value; p.steps = els.item(3).value;
-      p.hold = +els.item(4).value; p.max_c = +els.item(5).value;
-    }
+  let pList=window.appCfg.presets.filter(x=>x.mtype===mt&&x.cat===c);
+  mSel.innerHTML=pList.map(p=>`<option value="${p.id}">${p.name}</option>`).join("")+`<option value="custom">Своя программа теста</option>`;
+  if(pList.length) window.applyPresetById(pList.at(0).id);
+};
+window.applyPresetById = function(pid){
+  let p=window.appCfg.presets.find(x=>x.id===pid); if(!p)return;
+  document.getElementById("steps_in").value=p.steps;
+  document.getElementById("hold_in").value=p.hold;
+  document.getElementById("maxc_in").value=p.max_c;
+  document.getElementById("steps_lbl").innerText=p.cat==="noprop"?"Ступени газа (%):":"Ступени тяги (Н):";
+};
+window.openSettings = function(){
+  let mt=document.getElementById("mtype").value;
+  document.getElementById("tune_prof_lbl").innerText=mt==="lift"?"ВЗЛЁТНЫЙ":"МАРШЕВЫЙ";
+  let tn=mt==="lift"?window.appCfg.tuning.lift:window.appCfg.tuning.cruise;
+  document.getElementById("t_kp_up").value=tn.kp_up; document.getElementById("t_kp_dn").value=tn.kp_dn;
+  document.getElementById("t_ki_up").value=tn.ki_up; document.getElementById("t_ki_dn").value=tn.ki_dn;
+  document.getElementById("t_gas_min").value=tn.gas_min; document.getElementById("t_slew").value=tn.slew;
+  document.getElementById("t_max_temp").value=tn.max_temp; document.getElementById("t_min_volt").value=tn.min_volt;
+  window.renderEditors();
+  document.getElementById("set_modal").style.display="block";
+};
+window.closeSettings = function(){ document.getElementById("set_modal").style.display="none"; };
+window.renderEditors = function(){
+  document.getElementById("ed_presets").innerHTML=window.appCfg.presets.map((p,i)=>`<div style="display:grid;grid-template-columns:2.4fr 115px 115px 2.2fr 68px 75px 34px;gap:6px"><input value="${p.name}"><select><option value="lift" ${p.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${p.mtype==="cruise"?"selected":""}>Маршевый</option></select><select><option value="prop" ${p.cat==="prop"?"selected":""}>С винтом</option><option value="noprop" ${p.cat==="noprop"?"selected":""}>Без винта</option></select><input value="${p.steps}"><input type="number" value="${p.hold}"><input type="number" value="${p.max_c}"><button style="background:#dc2626;border:none;padding:6px 9px" onclick="window.appCfg.presets.splice(${i},1);window.renderEditors()">✕</button></div>`).join("");
+  document.getElementById("ed_motors").innerHTML=window.appCfg.motors.map((m,i)=>`<div style="display:grid;grid-template-columns:2.5fr 1.8fr 130px 80px 34px;gap:6px"><input value="${m.name}"><input value="${m.id}"><select><option value="lift" ${m.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${m.mtype==="cruise"?"selected":""}>Маршевый</option></select><input type="number" value="${m.esc}"><button style="background:#dc2626;border:none;padding:6px 9px" onclick="window.appCfg.motors.splice(${i},1);window.renderEditors()">✕</button></div>`).join("");
+};
+window.addPreset = function(){ window.appCfg.presets.push({id:"p"+Date.now(),name:"Новый пресет",mtype:document.getElementById("mtype").value,cat:document.getElementById("cat").value,steps:"20, 40, 20",hold:5,max_c:50});window.renderEditors(); };
+window.addMotor = function(){ window.appCfg.motors.push({id:"Motor_"+Date.now(),name:"Новый мотор",mtype:document.getElementById("mtype").value,esc:5});window.renderEditors(); };
+window.saveSettings = async function(){
+  document.querySelectorAll("#ed_presets > div").forEach((row,i)=>{
+    let els=row.querySelectorAll("input, select"), p=window.appCfg.presets.at(i);
+    if(els.length>=6&&p){p.name=els.item(0).value;p.mtype=els.item(1).value;p.cat=els.item(2).value;p.steps=els.item(3).value;p.hold=+els.item(4).value;p.max_c=+els.item(5).value;}
   });
-  document.querySelectorAll("#ed_motors > div").forEach((row, i) => {
-    let els = row.querySelectorAll("input, select");
-    let m = appCfg.motors.at(i);
-    if(els.length>=4 && m){
-      m.name = els.item(0).value; m.id = els.item(1).value;
-      m.mtype = els.item(2).value; m.esc = +els.item(3).value;
-    }
+  document.querySelectorAll("#ed_motors > div").forEach((row,i)=>{
+    let els=row.querySelectorAll("input, select"), m=window.appCfg.motors.at(i);
+    if(els.length>=4&&m){m.name=els.item(0).value;m.id=els.item(1).value;m.mtype=els.item(2).value;m.esc=+els.item(3).value;}
   });
   let mt=document.getElementById("mtype").value;
-  appCfg.tuning[mt]={kp_up:+document.getElementById("t_kp_up").value,kp_dn:+document.getElementById("t_kp_dn").value,ki_up:+document.getElementById("t_ki_up").value,ki_dn:+document.getElementById("t_ki_dn").value,gas_min:+document.getElementById("t_gas_min").value,slew:+document.getElementById("t_slew").value,max_temp:+document.getElementById("t_max_temp").value,min_volt:+document.getElementById("t_min_volt").value};
-  await fetch("/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(appCfg)});
-  refreshMainSelectors();closeSettings();document.getElementById("st").innerText="Настройки и пресеты сохранены!";
-}
-window.applyMType=refreshMainSelectors; window.applyCat=refreshMainSelectors; window.applyPreset=()=>applyPresetById(document.getElementById("m").value);
-refreshMainSelectors(); loadCfg();
+  let newTn={kp_up:+document.getElementById("t_kp_up").value,kp_dn:+document.getElementById("t_kp_dn").value,ki_up:+document.getElementById("t_ki_up").value,ki_dn:+document.getElementById("t_ki_dn").value,gas_min:+document.getElementById("t_gas_min").value,slew:+document.getElementById("t_slew").value,max_temp:+document.getElementById("t_max_temp").value,min_volt:+document.getElementById("t_min_volt").value};
+  if(mt==="lift") window.appCfg.tuning.lift=newTn; else window.appCfg.tuning.cruise=newTn;
+  await fetch("/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(window.appCfg)});
+  window.refreshMainSelectors();window.closeSettings();document.getElementById("st").innerText="Настройки и пресеты сохранены!";
+};
+window.applyMType=window.refreshMainSelectors; window.applyCat=window.refreshMainSelectors; window.applyPreset=()=>window.applyPresetById(document.getElementById("m").value);
+fetch("/config").then(r=>r.json()).then(d=>{if(d&&d.presets)window.appCfg=d;window.refreshMainSelectors();}).catch(()=>window.refreshMainSelectors());
 </script></body></html>
