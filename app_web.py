@@ -117,9 +117,13 @@ async def st():
 @app.post("/scan_esc")
 async def scan_esc(cfg: dict):
     ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 /root/scan_esc.py"
+    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f '[p]rop_test.py' 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 /root/scan_esc.py"
     try:
         ssh.connect(cfg.get("ip","10.200.200.1"), username="root", password=cfg.get("pwd","wirenboard"), timeout=5)
+        sftp = ssh.open_sftp()
+        with sftp.open("/root/scan_esc.py", "w") as rf:
+            rf.write('import os, time, serial, dronecan\ntry:\n    s = serial.Serial("/dev/ttyACM0", 1000000, timeout=0.1)\n    s.write(b"\\\\r\\\\rC\\\\r"); time.sleep(0.15); s.close()\nexcept Exception:\n    pass\nn = dronecan.make_node("/dev/ttyACM0", node_id=126, bitrate=1000000, baudrate=1000000)\ndronecan.load_dsdl()\nfound = {}\ndef cb(e):\n    found.update({e.message.esc_index: (e.transfer.source_node_id, round(e.message.voltage, 1))})\nn.add_handler(dronecan.uavcan.equipment.esc.Status, cb)\nt0 = time.time()\nwhile time.time() - t0 < 2.2:\n    try: n.spin(0.05)\n    except Exception: pass\nitems = []\nfor k, val in sorted(found.items()):\n    nid, vlt = val\n    items.append(f"{k}:{nid}:{vlt}V")\nprint("FOUND:" + ",".join(items), flush=True)\nos._exit(0)\n')
+        sftp.close()
         _, stdout, stderr = ssh.exec_command(cmd)
         out = stdout.read().decode("utf-8", errors="ignore")
         err = stderr.read().decode("utf-8", errors="ignore").strip()
@@ -129,11 +133,11 @@ async def scan_esc(cfg: dict):
                 raw = line.replace("FOUND:", "").strip()
                 items = []
                 for part in raw.split(","):
-                    bits = part.split(":")
-                    if len(bits) == 3:
-                        items.append({"idx": int(bits[0]), "node": bits[1], "v": bits[2]})
+                    if part.count(":") == 2:
+                        idx_s, nid_s, v_s = part.split(":")
+                        items.append({"idx": int(idx_s), "node": nid_s, "v": v_s})
                 return {"ok": True, "escs": items}
-        return {"ok": False, "err": err or out or "Пустой ответ от scan_esc.py"}
+        return {"ok": False, "err": err or out or "ESC не ответили на шине"}
     except Exception as ex:
         return {"ok": False, "err": str(ex)}
 
@@ -188,7 +192,7 @@ async def ws_ep(ws: WebSocket):
         try:
             steps_arg = ",".join(str(x) for x in plan)
             mode_arg = "throttle" if (cat == "noprop" or m == "throttle") else "thrust"
-            cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f bench_test.py 2>/dev/null; pkill -9 -f thrust_test.py 2>/dev/null; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
+            cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f '[b]ench_test.py' 2>/dev/null; pkill -9 -f '[t]hrust_test.py' 2>/dev/null; pkill -9 -f '[p]rop_test.py' 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
             await ws.send_json({"log":f"Подключаюсь к WB8 ({cfg['ip']})..."})
             ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
             chan = ssh.get_transport().open_session(); chan.get_pty()
