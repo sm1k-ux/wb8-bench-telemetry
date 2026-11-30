@@ -64,7 +64,7 @@
     "lift": {
       "kp_up": 0.48,
       "kp_dn": 0.52,
-      "ki_up": 0.42,
+      "ki_up": 0.5,
       "ki_dn": 0.46,
       "gas_min": 14,
       "slew": 18,
