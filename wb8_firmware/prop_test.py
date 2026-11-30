@@ -1,0 +1,589 @@
+import time
+
+import csv
+
+from datetime import datetime
+
+import serial
+
+import dronecan
+
+import paho.mqtt.client as mqtt
+
+
+
+PORT = "/dev/ttyACM0"
+
+BAUDRATE = 1000000
+
+BITRATE = 1000000
+
+ESC_INDEX = 8
+
+CMD_HZ = 50
+
+LOG_INTERVAL = 0.05             # Запись в лог каждые 0.05 секунды (20 Гц)
+
+
+
+ARM_TIME = 4.0
+
+STEP_DURATION = 7.0             # Длительность удержания каждой ступени лесенки (7 сек)
+
+COOLDOWN_TIME = 5.0             # Плавный сброс газа в 0% в конце теста за 5 сек
+
+
+
+TARGET_STEPS = (20.0, 40.0, 60.0, 80.0, 60.0, 40.0, 20.0)
+
+
+
+GAS_MIN_PCT = 5.0
+
+GAS_MAX_PCT = 95.0              # Максимальный разрешенный газ (95%)
+
+MAX_SLEW_RATE = 55.0            # Разгон/сброс с 5% до 60% (дельта 55%) за 1.0 сек = 55.0%/сек
+
+THRUST_NEG_CUTOFF = -30.0
+
+
+
+KP = 0.45                       # Коэффициент P на увеличение тяги (выход за ~6-7 сек)
+
+KI = 0.25                       # Коэффициент I на увеличение тяги
+
+KP_DOWN = 0.45                  # Сбалансированный отклик P при превышении тяги
+
+KI_DOWN = 0.35                  # Сбалансированный отклик I при превышении тяги
+
+KD = 0.00                       # Строго 0 (убираем ложные броски при отпускании датчика)
+
+FILTER_ALPHA = 0.2
+
+
+
+TOPIC_THRUST = "/devices/stand_tare/controls/thrust"
+
+TOPIC_TORQUE = "/devices/stand_tare/controls/torque"
+
+
+
+MAX_CURRENT_A = 80.0
+
+MAX_TEMP_C = 85.0
+
+MIN_VOLTAGE_V = 42.0
+
+
+
+import argparse
+
+ap = argparse.ArgumentParser()
+
+ap.add_argument("--mode", default="thrust")
+
+ap.add_argument("--profile", default="lift")
+
+ap.add_argument("--steps", default="")
+
+ap.add_argument("--hold", type=float, default=STEP_DURATION)
+
+ap.add_argument("--max-curr", type=float, default=MAX_CURRENT_A)
+
+ap.add_argument("--esc-idx", type=int, default=ESC_INDEX)
+
+args, _ = ap.parse_known_args()
+
+TEST_MODE = args.mode
+
+MOTOR_PROFILE = args.profile
+
+STEP_DURATION = args.hold
+
+MAX_CURRENT_A = args.max_curr
+
+ESC_INDEX = args.esc_idx
+
+if args.steps.strip():
+
+    TARGET_STEPS = tuple(float(x) for x in args.steps.split(",") if x.strip())
+
+if MOTOR_PROFILE == "cruise":
+
+    GAS_MIN_PCT = 5.0
+
+    KP_UP, KP_DN, KI_UP, KI_DN = 0.40, 0.45, 0.34, 0.38
+
+    MAX_SLEW_RATE = 55.0
+
+else:
+
+    GAS_MIN_PCT = 14.0
+
+    KP_UP, KP_DN, KI_UP, KI_DN = 0.48, 0.52, 0.42, 0.46
+
+    MAX_SLEW_RATE = 18.0 if TEST_MODE == "throttle" else 45.0
+
+total_duration = ARM_TIME + (len(TARGET_STEPS) * STEP_DURATION) + COOLDOWN_TIME
+
+
+
+raw_thrust = 0.0
+
+filtered_thrust = 0.0
+
+torque_val = 0.0
+
+
+
+def on_mqtt_msg(client, userdata, msg):
+
+    global raw_thrust, filtered_thrust, torque_val
+
+    try:
+
+        v = float(msg.payload.decode())
+
+        if msg.topic == TOPIC_THRUST:
+
+            raw_thrust = v
+
+            filtered_thrust = FILTER_ALPHA * v + (1.0 - FILTER_ALPHA) * filtered_thrust
+
+        elif msg.topic == TOPIC_TORQUE:
+
+            torque_val = v
+
+    except ValueError:
+
+        pass
+
+
+
+try:
+
+    s = serial.Serial(PORT, BAUDRATE, timeout=0.2)
+
+    s.write(b"\r\rC\r")
+
+    time.sleep(0.1)
+
+    s.reset_input_buffer()
+
+    s.reset_output_buffer()
+
+    s.close()
+
+    time.sleep(0.2)
+
+except Exception as e:
+
+    print("Pre-reset serial warning:", e)
+
+
+
+mq = mqtt.Client()
+
+mq.on_message = on_mqtt_msg
+
+mq.connect("localhost", 1883, 60)
+
+mq.subscribe([(TOPIC_THRUST, 0), (TOPIC_TORQUE, 0)])
+
+mq.loop_start()
+
+
+
+node = dronecan.make_node(PORT, node_id=126, bitrate=BITRATE, baudrate=BAUDRATE)
+
+dronecan.load_dsdl()
+
+
+
+ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+file_only = "prop_test_" + ts + ".csv"
+
+log_name = "/root/bench_logs/" + file_only
+
+with open("/tmp/last_prop_test.name", "w") as lf:
+
+    lf.write(file_only)
+
+
+
+csv_file = open(log_name, "w", newline="")
+
+writer = csv.writer(csv_file)
+
+writer.writerow((
+
+    "Time_sec", "Phase", "Target_Thrust_N", "Throttle_Pct", "RPM",
+
+    "Voltage_V", "Current_A", "Thrust_N", "Torque_Nm", "Temp_C", "Efficiency_g_W"
+
+))
+
+start_time = time.time()
+
+phase = "INIT"
+
+target_thrust = 0.0
+
+target_pct = 0.0
+
+actual_pct = 0.0
+
+last_print = 0.0
+
+last_log_time = 0.0
+
+abort_reason = None
+
+
+
+esc_rpm = 0
+
+esc_volt = 0.0
+
+esc_curr = 0.0
+
+esc_temp = 0.0
+
+
+
+def on_status(event):
+
+    global abort_reason, esc_rpm, esc_volt, esc_curr, esc_temp
+
+    m = event.message
+
+    if m.esc_index != ESC_INDEX:
+
+        return
+
+    esc_temp = round(m.temperature - 273.15, 1) if m.temperature > 0 else 0.0
+
+    esc_volt = round(m.voltage, 2)
+
+    esc_curr = round(m.current, 2)
+
+    esc_rpm = m.rpm
+
+
+
+    if esc_curr > MAX_CURRENT_A:
+
+        abort_reason = f"Overcurrent: {esc_curr} A > {MAX_CURRENT_A} A"
+
+    elif esc_temp > MAX_TEMP_C:
+
+        abort_reason = f"Overtemp: {esc_temp} C > {MAX_TEMP_C} C"
+
+    elif 0 < esc_volt < MIN_VOLTAGE_V:
+
+        abort_reason = f"Undervoltage: {esc_volt} V < {MIN_VOLTAGE_V} V"
+
+
+
+def maybe_log():
+
+    global last_log_time, last_print
+
+    now = time.time()
+
+    if now - last_log_time >= LOG_INTERVAL:
+
+        last_log_time = now
+
+        elapsed = round(now - start_time, 2)
+
+        rem = max(0, int(round(total_duration - elapsed)))
+
+
+
+        power_w = esc_volt * esc_curr
+
+        thrust_g = filtered_thrust * 101.9716
+
+        eff_g_w = round(thrust_g / power_w, 2) if (thrust_g > 50.0 and power_w > 1.0) else 0.0
+
+
+
+        writer.writerow((
+
+            elapsed, phase, round(target_thrust, 1), round(actual_pct, 1), esc_rpm,
+
+            esc_volt, esc_curr, round(filtered_thrust, 2), round(torque_val, 2), esc_temp, eff_g_w
+
+        ))
+
+
+
+        mq.publish("/devices/stand_tare/controls/rpm", str(esc_rpm))
+
+        mq.publish("/devices/dronecan_18_dronecan/controls/rpm", str(esc_rpm))
+
+        mq.publish("/devices/dronecan_18_a3b_v2_5_1_7382/controls/rpm", str(esc_rpm))
+
+        mq.publish("/devices/dronecan_18_node_18/controls/rpm", str(esc_rpm))
+
+        if esc_volt > 0:
+
+            mq.publish("/devices/dronecan_18_a3b_v2_5_1_7382/controls/voltage", str(esc_volt))
+
+        if now - last_print >= 0.15:
+
+            last_print = now
+
+            print(f"Ost:{rem:2d}s | {phase} | Tsel:{target_thrust:5.1f} Fakt:{filtered_thrust:5.1f} | Gaz:{actual_pct:4.1f}% | {esc_rpm:5d} RPM | {eff_g_w:.3f} g/W")
+
+            print(f"LIVE|{elapsed:.2f}|{target_thrust:.2f}|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{esc_rpm}|{esc_volt:.2f}|{esc_temp:.1f}|{eff_g_w:.2f}", flush=True)
+
+
+node.add_handler(dronecan.uavcan.equipment.esc.Status, on_status)
+
+
+
+def send_throttle_pct(pct):
+
+    pct = max(0.0, min(100.0, float(pct)))
+
+    raw = int((pct / 100.0) * 8191)
+
+    try:
+
+        node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=255))
+
+        cmds = list((0,) * ESC_INDEX + (raw,))
+
+        node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
+
+    except Exception:
+
+        pass
+
+
+
+def safe_spin(dt):
+
+    try:
+
+        node.spin(dt)
+
+    except Exception:
+
+        time.sleep(dt)
+
+
+
+try:
+
+    print("Start boevogo testa s vintom (log 10 Hz). Log:", log_name)
+
+    phase = "ARM"
+
+    t0 = time.time()
+
+    while time.time() - t0 < ARM_TIME:
+
+        if abort_reason:
+
+            raise RuntimeError(abort_reason)
+
+        send_throttle_pct(0.0)
+
+        safe_spin(1.0 / CMD_HZ)
+
+        maybe_log()
+
+
+
+    phase = "PID_RUN"
+
+    integral = 0.0
+
+    prev_error = 0.0
+
+    last_loop_time = time.time()
+
+
+
+    RAMP_TIME = 0.5                 # Время плавного перехода уставки вверх и вниз (0.5 сек)
+
+    prev_goal = 0.0
+
+
+
+    for t_goal in TARGET_STEPS:
+
+        goal_val = float(t_goal)
+
+        t_step = time.time()
+
+
+
+        while time.time() - t_step < STEP_DURATION:
+
+            step_elapsed = time.time() - t_step
+
+            if RAMP_TIME > 0 and step_elapsed < RAMP_TIME:
+
+                target_thrust = prev_goal + (goal_val - prev_goal) * (step_elapsed / RAMP_TIME)
+
+            else:
+
+                target_thrust = goal_val
+
+            if abort_reason:
+
+                raise RuntimeError(abort_reason)
+
+
+
+            now = time.time()
+
+            dt = max(now - last_loop_time, 1e-3)
+
+            last_loop_time = now
+
+
+
+            if filtered_thrust <= THRUST_NEG_CUTOFF:
+
+                raise RuntimeError(f"Negative thrust cutoff: {filtered_thrust:.1f} N <= {THRUST_NEG_CUTOFF} N")
+
+
+
+            err_val = target_thrust - filtered_thrust
+
+            kp_cur = KP_UP if err_val >= 0 else KP_DN
+
+            ki_cur = KI_UP if err_val >= 0 else KI_DN
+
+
+
+            # Интеграл копится сразу в процентах газа — смена ki_cur не дает скачков при переходе через 0
+
+            if not (actual_pct >= GAS_MAX_PCT and err_val > 0):
+
+                integral += ki_cur * err_val * dt
+
+            integral = max(0.0, min(GAS_MAX_PCT - GAS_MIN_PCT, integral))
+
+
+
+            pid_out = GAS_MIN_PCT + (kp_cur * err_val) + integral
+
+            target_pct = max(0.0, min(GAS_MAX_PCT, target_thrust)) if TEST_MODE == "throttle" else max(GAS_MIN_PCT, min(GAS_MAX_PCT, pid_out))
+
+
+
+            max_step = MAX_SLEW_RATE * dt
+
+            diff = target_pct - actual_pct
+
+            if abs(diff) <= max_step:
+
+                actual_pct = target_pct
+
+            elif diff > 0:
+
+                actual_pct += max_step
+
+            else:
+
+                actual_pct -= max_step
+
+
+
+            send_throttle_pct(actual_pct)
+
+            safe_spin(1.0 / CMD_HZ)
+
+            maybe_log()
+
+        prev_goal = goal_val
+
+
+
+    phase = "COOLDOWN"
+
+    t_cool = time.time()
+
+    start_cool_pct = actual_pct
+
+    while time.time() - t_cool < COOLDOWN_TIME:
+
+        if abort_reason:
+
+            raise RuntimeError(abort_reason)
+
+        prog = (time.time() - t_cool) / COOLDOWN_TIME
+
+        actual_pct = max(0.0, start_cool_pct * (1.0 - prog))
+
+        target_pct = 0.0
+
+        send_throttle_pct(actual_pct)
+
+        safe_spin(1.0 / CMD_HZ)
+
+        maybe_log()
+
+
+
+    print("Boevoy test s vintom uspeshno zavershen!")
+
+
+
+except KeyboardInterrupt:
+
+    print("\n[!] Ostanovleno polzovatelem (Ctrl+C)!")
+
+except RuntimeError as err:
+
+    print(f"\n[!] AVARIYNAYA OSTANOVKA: {err}")
+
+finally:
+
+    print("Vyklyuchenie motora i snyatie armirovaniya...")
+
+    for _ in range(30):
+
+        try:
+
+            node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=0))
+
+            cmds = list((0,) * (ESC_INDEX + 1))
+
+            node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
+
+        except Exception:
+
+            pass
+
+        safe_spin(0.02)
+
+    mq.publish("/devices/stand_tare/controls/rpm", "0")
+
+    mq.publish("/devices/dronecan_18_dronecan/controls/rpm", "0")
+
+    mq.publish("/devices/dronecan_18_a3b_v2_5_1_7382/controls/rpm", "0")
+
+    mq.publish("/devices/dronecan_18_node_18/controls/rpm", "0")
+
+    mq.loop_stop()
+
+    csv_file.close()
+
+    try:
+
+        node.close()
+
+    except Exception:
+
+        pass
+
+    print("Gotovo:", file_only)
+
