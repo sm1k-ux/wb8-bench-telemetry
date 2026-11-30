@@ -1,124 +1,92 @@
 <!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>WB8 Telemetry PRO</title><style>
 body{background:#090d16;color:#e2e8f0;font-family:-apple-system,sans-serif;margin:0;padding:18px}
 .top{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
-.cfg-bar{display:flex;gap:10px;align-items:center;background:#111827;border:1px solid #1f2937;padding:10px 14px;border-radius:10px;margin-bottom:12px;flex-wrap:wrap;font-size:12px}
+.cfg-bar{display:flex;gap:10px;align-items:center;background:#111827;border:1px solid #1f2937;padding:10px 14px;border-radius:10px;margin-bottom:10px;flex-wrap:wrap;font-size:12px}
 .grp{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 button,select,input{background:#1e293b;color:#fff;border:1px solid #334155;padding:7px 11px;border-radius:8px;font-weight:600;font-size:13px}
-button{cursor:pointer}.go{background:#7c3aed;border:none}.st-btn{background:#dc2626;border:none}.up{background:#2563eb;border:none}
-.st{background:#111827;border:1px solid #1f2937;padding:10px 14px;border-radius:8px;color:#38bdf8;margin-bottom:12px;font-size:13px}
-.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}
+button{cursor:pointer}.go{background:#7c3aed;border:none}.st-btn{background:#dc2626;border:none}.up{background:#2563eb;border:none}.dl{background:#16a34a;border:none}
+.st{background:#111827;border:1px solid #1f2937;padding:10px 14px;border-radius:8px;color:#38bdf8;margin-bottom:10px;font-size:13px}
+.insights{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
+.ins-card{background:linear-gradient(135deg,#111827,#162033);border:1px solid #263348;border-radius:10px;padding:10px 14px;font-size:12px}
+.ins-card b{display:block;font-size:15px;color:#f8fafc;margin-top:3px}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:10px}
 .card{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:12px}
-.lbl{font-size:11px;color:#94a3b8}.val{font-size:24px;font-weight:800;margin-top:4px}
-#box{width:100%;height:370px;background:#111827;border:1px solid #1f2937;border-radius:10px;margin-bottom:12px}
+.lbl{font-size:11px;color:#94a3b8}.val{font-size:23px;font-weight:800;margin-top:4px}
+.chart-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.tab-btn{background:#1e293b;border:1px solid #334155;padding:5px 12px;font-size:12px}.tab-btn.act{background:#2563eb;border-color:#3b82f6}
+#box{width:100%;height:350px;background:#111827;border:1px solid #1f2937;border-radius:10px;margin-bottom:12px}
 table{width:100%;border-collapse:collapse;background:#111827;border-radius:10px;overflow:hidden;border:1px solid #1f2937}
 th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size:13px}th{background:#0f172a;color:#94a3b8}
 </style></head><body>
 <div class="top"><div class="grp"><strong style="font-size:17px">WB8 Bench PRO</strong>
 <select id="src" onchange="togWb()"><option value="sim">Симуляция (Дома)</option><option value="wb">Реальный WB8 (SSH)</option></select>
 <span id="wb_cfg" style="display:none;gap:6px"><input id="ip" value="10.200.200.1" style="width:115px"><input id="pwd" type="password" value="wirenboard" style="width:100px"></span>
-<select id="m" onchange="applyPreset()">
-  <option value="thrust">Пресет: Лесенка тяги (20→80 Н)</option>
-  <option value="throttle">Пресет: Лесенка газа (20→100%)</option>
-  <option value="endurance">Пресет: Ресурс 40 Н</option>
-  <option value="custom">Своя программа теста</option>
-</select>
-<button class="go" onclick="go()">▶ Старт</button>
-<button class="st-btn" onclick="fetch('/stop',{method:'POST'})">■ СТОП</button></div>
-<div class="grp"><input type="file" id="fc" hidden onchange="upCsv(this)"><button class="up" onclick="fc.click()">Загрузить CSV</button><button style="background:#16a34a;border:none" onclick="window.location.href='/download'">⬇ Скачать CSV</button></div></div>
-<div class="cfg-bar">
-  <span>Ступени (через запятую): <input id="steps_in" value="20, 40, 60, 80, 60, 40, 20" style="width:210px"></span>
-  <span>Удержание ступени (сек): <input id="hold_in" type="number" value="2" step="0.5" min="0.5" style="width:65px"></span>
-  <span>Отсечка по току (А): <input id="maxc_in" type="number" value="45" step="1" min="5" style="width:65px"></span>
-</div>
-<div class="st" id="st">Готов к работе. Настрой ступени или выбери пресет и нажми «Старт».</div>
-<div class="kpis">
-<div class="card"><div class="lbl">ТЯГА</div><div class="val" id="k1" style="color:#38bdf8">0.0 Н</div></div><div class="card"><div class="lbl">ГАЗ (ШИМ)</div><div class="val" id="k6" style="color:#fb923c">0.0 %</div></div>
-<div class="card"><div class="lbl">ТОК ХОЛЛА</div><div class="val" id="k2" style="color:#f87171">0.0 А</div></div>
-<div class="card"><div class="lbl">ОБОРОТЫ</div><div class="val" id="k3" style="color:#a78bfa">0 RPM</div></div>
-<div class="card"><div class="lbl">КПД</div><div class="val" id="k4" style="color:#34d399">0.00 г/Вт</div></div>
-<div class="card"><div class="lbl">БАТАРЕЯ 14S</div><div class="val" id="k5" style="color:#fbbf24">56.4 В</div></div>
-</div><div id="box"><canvas id="cv"></canvas></div>
-<table><thead><tr><th>Ступень</th><th>Средний газ</th><th>Обороты (RPM)</th><th>Ток Холла (А)</th><th>Напряжение (В)</th><th>Эффективность (г/Вт)</th></tr></thead><tbody id="tb"></tbody></table>
-<script>
+<select id="m" onchange="applyPreset()"><option value="thrust">Пресет: Лесенка тяги (20→80 Н)</option><option value="throttle">Пресет: Лесенка газа (20→100%)</option><option value="endurance">Пресет: Ресурс 40 Н</option><option value="custom">Своя программа теста</option></select>
+<button class="go" onclick="go()">▶ Старт</button><button class="st-btn" onclick="fetch('/stop',{method:'POST'})">■ СТОП</button></div>
+<div class="grp"><input type="file" id="fc" hidden onchange="upCsv(this)"><button class="up" onclick="fc.click()">Загрузить CSV</button><button class="dl" onclick="window.location.href='/download'">⬇ Скачать CSV</button></div></div>
+<div class="cfg-bar"><span>Ступени: <input id="steps_in" value="20, 40, 60, 80, 60, 40, 20" style="width:200px"></span><span>Удержание (сек): <input id="hold_in" type="number" value="2" step="0.5" min="0.5" style="width:60px"></span><span>Отсечка тока (А): <input id="maxc_in" type="number" value="45" step="1" min="5" style="width:60px"></span></div>
+<div class="st" id="st">Готов к работе. Загрузи лог с WB8 или запусти тест.</div>
+<div class="insights"><div class="ins-card">Оптимум КПД (точка)<b id="ins_best" style="color:#34d399">—</b></div><div class="ins-card">Пиковая мощность<b id="ins_w" style="color:#f87171">—</b></div><div class="ins-card">Просадка батареи 14S<b id="ins_v" style="color:#fbbf24">—</b></div><div class="ins-card">Длительность / Точки<b id="ins_t" style="color:#38bdf8">—</b></div></div>
+<div class="kpis"><div class="card"><div class="lbl">ПИК ТЯГИ</div><div class="val" id="k1" style="color:#38bdf8">0.0 Н</div></div><div class="card"><div class="lbl">МАКС ГАЗ</div><div class="val" id="k6" style="color:#fb923c">0.0 %</div></div><div class="card"><div class="lbl">ПИК ТОКА</div><div class="val" id="k2" style="color:#f87171">0.0 А</div></div><div class="card"><div class="lbl">МАКС RPM</div><div class="val" id="k3" style="color:#a78bfa">0 RPM</div></div><div class="card"><div class="lbl">ЛУЧШИЙ КПД</div><div class="val" id="k4" style="color:#34d399">0.00 г/Вт</div></div><div class="card"><div class="lbl">ТЕМП ESC</div><div class="val" id="k5" style="color:#fbbf24">0.0 °C</div></div></div>
+<div class="chart-hdr"><strong style="font-size:13px;color:#94a3b8">ТЕЛЕМЕТРИЯ СТЕНДА</strong><div class="grp"><button id="btn_t1" class="tab-btn act" onclick="setChartMode('time')">График во времени</button><button id="btn_t2" class="tab-btn" onclick="setChartMode('curve')">Характеристика винта (Тяга и КПД от Газа %)</button></div></div>
+<div id="box"><canvas id="cv"></canvas></div>
+<table><thead><tr><th>Ступень</th><th>Средняя тяга</th><th>Средний газ</th><th>Обороты (RPM)</th><th>Ток Холла (А)</th><th>Напряжение (В)</th><th>Тяга / Ток</th><th>КПД (г/Вт)</th></tr></thead><tbody id="tb"></tbody></table><script>
 const box=document.getElementById("box"),cv=document.getElementById("cv"),ctx=cv.getContext("2d");
-let d={t:[],tg:[],th:[],cu:[],ef:[],ga:[]}, hoverIdx=-1;
+let d={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]}, hoverIdx=-1, chartMode="time";
 cv.addEventListener("mousemove",e=>{if(d.t.length<2)return;let r=cv.getBoundingClientRect(),x=e.clientX-r.left,pw=box.clientWidth-92;hoverIdx=Math.max(0,Math.min(d.t.length-1,Math.round((x-46)/pw*(d.t.length-1))));draw();});
 cv.addEventListener("mouseleave",()=>{hoverIdx=-1;draw();});
+function setChartMode(m){chartMode=m;document.getElementById("btn_t1").className="tab-btn"+(m==="time"?" act":"");document.getElementById("btn_t2").className="tab-btn"+(m==="curve"?" act":"");draw();}
 function togWb(){document.getElementById("wb_cfg").style.display=document.getElementById("src").value==="wb"?"inline-flex":"none";}
-function applyPreset(){
-  let m=document.getElementById("m").value, si=document.getElementById("steps_in"), hi=document.getElementById("hold_in");
-  if(m==="thrust"){si.value="20, 40, 60, 80, 60, 40, 20"; hi.value="2";}
-  else if(m==="throttle"){si.value="20, 40, 60, 80, 100, 60, 20"; hi.value="2";}
-  else if(m==="endurance"){si.value="40"; hi.value="10";}
-}
-function setTbl(rows){document.getElementById("tb").innerHTML=(rows||[]).map(r=>`<tr><td><b>${r.st}</b></td><td>${r.thr}%</td><td>${r.rpm}</td><td>${r.cu} А</td><td>${r.vl} В</td><td style="color:#34d399"><b>${r.ef} г/Вт</b></td></tr>`).join("");}
+function applyPreset(){let m=document.getElementById("m").value,si=document.getElementById("steps_in"),hi=document.getElementById("hold_in");if(m==="thrust"){si.value="20, 40, 60, 80, 60, 40, 20";hi.value="2";}else if(m==="throttle"){si.value="20, 40, 60, 80, 100, 60, 20";hi.value="2";}else if(m==="endurance"){si.value="40";hi.value="10";}}
+function setTbl(rows){document.getElementById("tb").innerHTML=(rows||[]).length?rows.map(r=>`<tr><td><b>${r.st}</b></td><td style="color:#38bdf8"><b>${r.th} Н</b></td><td style="color:#fb923c">${r.thr}%</td><td>${r.rpm}</td><td style="color:#f87171">${r.cu} А</td><td>${r.vl} В</td><td>${r.na} Н/А</td><td style="color:#34d399"><b>${r.ef} г/Вт</b></td></tr>`).join(""):"<tr><td colspan=8 style='text-align:center;color:#64748b'>Нет установившихся ступеней</td></tr>";}
 function draw(){
   const w=box.clientWidth,h=box.clientHeight;cv.width=w;cv.height=h;ctx.clearRect(0,0,w,h);
   const pl=46,pr=46,pt=28,pb=24,pw=w-pl-pr,ph=h-pt-pb;
+  if(chartMode==="curve"){
+    let maxTh=Math.ceil(Math.max(10,...d.th)/10)*10,maxEf=Math.ceil(Math.max(4,...d.ef));
+    ctx.strokeStyle="#1e293b";ctx.lineWidth=1;ctx.font="11px sans-serif";
+    for(let i=0;i<=4;i++){let y=pt+ph/4*i;ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(w-pr,y);ctx.stroke();ctx.fillStyle="#64748b";ctx.fillText(String(Math.round(maxTh-i*(maxTh/4))),8,y+4);ctx.fillText((maxEf-i*(maxEf/4)).toFixed(1),w-36,y+4);}
+    ctx.fillStyle="#38bdf8";ctx.fillText("Тяга Н",8,15);ctx.fillStyle="#34d399";ctx.fillText("г/Вт",w-36,15);ctx.fillStyle="#cbd5e1";ctx.fillText("• Точки: Тяга (голубой) и КПД (зелёный) от % Газа",pl+20,15);
+    for(let i=0;i<d.t.length;i++){let gx=pl+(Math.min(100,Math.max(0,d.ga.at(i)))/100)*pw,y1=pt+ph-Math.min(1,Math.max(0,d.th.at(i))/maxTh)*ph;ctx.fillStyle="rgba(56,189,248,0.75)";ctx.beginPath();ctx.arc(gx,y1,3,0,Math.PI*2);ctx.fill();if(d.ef.at(i)>0){let y2=pt+ph-Math.min(1,Math.max(0,d.ef.at(i))/maxEf)*ph;ctx.fillStyle="rgba(52,211,153,0.75)";ctx.beginPath();ctx.arc(gx,y2,3,0,Math.PI*2);ctx.fill();}}
+    ctx.fillStyle="#94a3b8";ctx.fillText("0% газа",pl,h-6);ctx.fillText("100% газа",w-pr-45,h-6);return;
+  }
+  let maxL=Math.ceil(Math.max(10,...d.tg,...d.th,...d.cu,...(d.ga||[]))/10)*10,maxR=Math.ceil(Math.max(4,...d.ef));
   ctx.strokeStyle="#1e293b";ctx.lineWidth=1;ctx.font="11px sans-serif";
-  let maxL = Math.max(10, ...d.tg, ...d.th, ...d.cu, ...(d.ga||[]));
-  maxL = Math.ceil(maxL / 10) * 10;
-  let maxR = Math.max(4, ...d.ef);
-  maxR = Math.ceil(maxR);
   for(let i=0;i<=4;i++){let y=pt+ph/4*i;ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(w-pr,y);ctx.stroke();ctx.fillStyle="#64748b";ctx.fillText(String(Math.round(maxL-i*(maxL/4))),8,y+4);ctx.fillText((maxR-i*(maxR/4)).toFixed(1),w-36,y+4);}
   ctx.fillStyle="#38bdf8";ctx.fillText("Н / А / %",8,15);ctx.fillStyle="#34d399";ctx.fillText("г/Вт",w-36,15);
   const leg=[["Уставка","#64748b"],["Тяга (Н)","#38bdf8"],["Ток (А)","#f87171"],["КПД (г/Вт)","#34d399"],["Газ (%)","#fb923c"]];
-  let lx=pl+25;for(let it of leg){ctx.fillStyle=it.at(1);ctx.fillRect(lx,10,12,3);ctx.fillStyle="#cbd5e1";ctx.fillText(it.at(0),lx+16,15);lx+=110;}
+  let lx=pl+25;for(let it of leg){ctx.fillStyle=it.at(1);ctx.fillRect(lx,10,12,3);ctx.fillStyle="#cbd5e1";ctx.fillText(it.at(0),lx+16,15);lx+=105;}
   let n=d.t.length;if(n<2)return;
-  function pln(a,mx,c){ctx.strokeStyle=c;ctx.lineWidth=2.5;ctx.beginPath();for(let i=0;i<n;i++){let v=Math.max(0,a.at(i));let x=pl+i/(n-1)*pw,y=pt+ph-Math.min(1,v/mx)*ph;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
+  function pln(a,mx,c){ctx.strokeStyle=c;ctx.lineWidth=2.4;ctx.beginPath();for(let i=0;i<n;i++){let v=Math.max(0,a.at(i)),x=pl+i/(n-1)*pw,y=pt+ph-Math.min(1,v/mx)*ph;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
   pln(d.tg,maxL,"#64748b");pln(d.th,maxL,"#38bdf8");pln(d.cu,maxL,"#f87171");pln(d.ef,maxR,"#34d399");if(d.ga)pln(d.ga,maxL,"#fb923c");
   ctx.fillStyle="#94a3b8";ctx.fillText("0.0 с",pl,h-6);ctx.fillText(d.t.at(-1)+" с",w-pr-35,h-6);
-  if(hoverIdx>=0 && hoverIdx<n){
-    let hx=pl+hoverIdx/(n-1)*pw;
-    ctx.save();ctx.strokeStyle="rgba(226,232,240,0.45)";ctx.lineWidth=1;ctx.setLineDash([4,4]);
-    ctx.beginPath();ctx.moveTo(hx,pt);ctx.lineTo(hx,pt+ph);ctx.stroke();ctx.restore();
-    let pts=[
-      {v:d.th.at(hoverIdx),mx:maxL,c:"#38bdf8"},
-      {v:d.ga?d.ga.at(hoverIdx):0,mx:maxL,c:"#fb923c"},
-      {v:d.cu.at(hoverIdx),mx:maxL,c:"#f87171"},
-      {v:d.ef.at(hoverIdx),mx:maxR,c:"#34d399"}
-    ];
-    for(let p of pts){
-      let py=pt+ph-Math.min(1,Math.max(0,p.v)/p.mx)*ph;
-      ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(hx,py,4.5,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle="#090d16";ctx.lineWidth=1.5;ctx.stroke();
-    }
-    let bw=165,bh=118,bx=(hx+bw+16>w-pr)?(hx-bw-12):(hx+12),by=pt+12;
-    ctx.fillStyle="rgba(15,23,42,0.94)";ctx.strokeStyle="#334155";ctx.lineWidth=1;
-    ctx.beginPath();ctx.roundRect(bx,by,bw,bh,8);ctx.fill();ctx.stroke();
+  if(hoverIdx>=0&&hoverIdx<n){
+    let hx=pl+hoverIdx/(n-1)*pw;ctx.save();ctx.strokeStyle="rgba(226,232,240,0.45)";ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(hx,pt);ctx.lineTo(hx,pt+ph);ctx.stroke();ctx.restore();
+    let pts=[{v:d.th.at(hoverIdx),mx:maxL,c:"#38bdf8"},{v:d.ga?d.ga.at(hoverIdx):0,mx:maxL,c:"#fb923c"},{v:d.cu.at(hoverIdx),mx:maxL,c:"#f87171"},{v:d.ef.at(hoverIdx),mx:maxR,c:"#34d399"}];
+    for(let p of pts){let py=pt+ph-Math.min(1,Math.max(0,p.v)/p.mx)*ph;ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(hx,py,4.5,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#090d16";ctx.lineWidth=1.5;ctx.stroke();}
+    let bw=175,bh=136,bx=(hx+bw+16>w-pr)?(hx-bw-12):(hx+12),by=pt+10;
+    ctx.fillStyle="rgba(15,23,42,0.95)";ctx.strokeStyle="#334155";ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(bx,by,bw,bh,8);ctx.fill();ctx.stroke();
     ctx.font="bold 12px sans-serif";ctx.fillStyle="#f8fafc";ctx.fillText("Время: "+d.t.at(hoverIdx)+" с",bx+10,by+20);
-    ctx.font="12px sans-serif";
-    ctx.fillStyle="#94a3b8";ctx.fillText("Уставка: "+d.tg.at(hoverIdx),bx+10,by+38);
-    ctx.fillStyle="#38bdf8";ctx.fillText("Тяга: "+d.th.at(hoverIdx)+" Н",bx+10,by+56);
-    ctx.fillStyle="#fb923c";ctx.fillText("Газ: "+(d.ga?d.ga.at(hoverIdx):0)+" %",bx+10,by+74);
-    ctx.fillStyle="#f87171";ctx.fillText("Ток: "+d.cu.at(hoverIdx)+" А",bx+10,by+92);
-    ctx.fillStyle="#34d399";ctx.fillText("КПД: "+d.ef.at(hoverIdx)+" г/Вт",bx+10,by+110);
+    ctx.font="12px sans-serif";ctx.fillStyle="#94a3b8";ctx.fillText("Уставка: "+d.tg.at(hoverIdx),bx+10,by+38);ctx.fillStyle="#38bdf8";ctx.fillText("Тяга: "+d.th.at(hoverIdx)+" Н",bx+10,by+56);ctx.fillStyle="#fb923c";ctx.fillText("Газ: "+(d.ga?d.ga.at(hoverIdx):0)+" %",bx+10,by+74);ctx.fillStyle="#f87171";ctx.fillText("Ток: "+d.cu.at(hoverIdx)+" А",bx+10,by+92);ctx.fillStyle="#a78bfa";ctx.fillText("Обороты: "+(d.rp?d.rp.at(hoverIdx):0)+" RPM",bx+10,by+110);ctx.fillStyle="#34d399";ctx.fillText("КПД: "+d.ef.at(hoverIdx)+" г/Вт",bx+10,by+128);
   }
 }
 window.onresize=draw;draw();
+function applyFull(res,title){
+  d=res.series;setTbl(res.steps);draw();
+  if(res.kpi){document.getElementById("k1").innerText=res.kpi.th+" Н";document.getElementById("k6").innerText=(res.kpi.ga||0)+" %";document.getElementById("k2").innerText=res.kpi.cu+" А";document.getElementById("k3").innerText=res.kpi.rp+" RPM";document.getElementById("k4").innerText=res.kpi.ef+" г/Вт";document.getElementById("k5").innerText=res.kpi.tm+" °C";}
+  if(res.insights){let ins=res.insights;document.getElementById("ins_best").innerText=ins.best.ef>0?`${ins.best.ef} г/Вт @ ${ins.best.ga}% (${ins.best.th} Н)`:"Нет данных";document.getElementById("ins_w").innerText=ins.max_w+" Вт";document.getElementById("ins_v").innerText="Δ "+ins.v_sag+" В";document.getElementById("ins_t").innerText=ins.dur+" с ("+ins.pts+" точек)";}
+  document.getElementById("st").innerText=title;
+}
 function go(){
-  d={t:[],tg:[],th:[],cu:[],ef:[],ga:[]};setTbl([]);draw();
+  d={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};setTbl([]);draw();
   let ws=new WebSocket("ws://"+location.host+"/ws");
   ws.onopen=()=>ws.send(JSON.stringify({src:document.getElementById("src").value,mode:document.getElementById("m").value,ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,steps:document.getElementById("steps_in").value,hold:document.getElementById("hold_in").value,max_c:document.getElementById("maxc_in").value}));
   ws.onmessage=e=>{
-    let m=JSON.parse(e.data);
-    if(m.log){document.getElementById("st").innerText=m.log;return;}
-    if(m.done){
-      document.getElementById("st").innerText=m.alarm?m.alarm:(m.stop?"АВАРИЙНЫЙ СТОП!":(m.name?"Загружен лог с WB8: "+m.name:"Тест завершён."));
-      if(m.table)setTbl(m.table);
-      if(m.full){d=m.full.series;setTbl(m.full.steps);draw();}
-      return;
-    }
-    document.getElementById("st").innerText=m.s+" | "+m.t+" с | ESC: "+m.tm+"°C";
-    document.getElementById("k1").innerText=m.th+" Н";document.getElementById("k2").innerText=m.cu+" А";document.getElementById("k3").innerText=m.rp+" RPM";document.getElementById("k4").innerText=m.ef+" г/Вт";document.getElementById("k5").innerText=m.vl+" В";document.getElementById("k6").innerText=(m.ga||0)+" %";
-    d.t.push(m.t);d.tg.push(m.tg);d.th.push(m.th);d.cu.push(m.cu);d.ef.push(m.ef);d.ga.push(m.ga||0);draw();
+    let m=JSON.parse(e.data);if(m.log){document.getElementById("st").innerText=m.log;return;}
+    if(m.done){let ttl=m.alarm?m.alarm:(m.stop?"АВАРИЙНЫЙ СТОП!":(m.name?"Загружен лог с WB8: "+m.name:"Тест завершён."));if(m.full)applyFull(m.full,ttl);else document.getElementById("st").innerText=ttl;return;}
+    document.getElementById("st").innerText=m.s+" | "+m.t+" с | ESC: "+m.tm+"°C";document.getElementById("k1").innerText=m.th+" Н";document.getElementById("k6").innerText=(m.ga||0)+" %";document.getElementById("k2").innerText=m.cu+" А";document.getElementById("k3").innerText=m.rp+" RPM";document.getElementById("k4").innerText=m.ef+" г/Вт";document.getElementById("k5").innerText=m.vl+" В";
+    d.t.push(m.t);d.tg.push(m.tg);d.th.push(m.th);d.cu.push(m.cu);d.ef.push(m.ef);d.ga.push(m.ga||0);d.rp.push(m.rp||0);d.vl.push(m.vl||0);draw();
   };
 }
-async function upCsv(inp){
-  if(!inp.files.length)return;
-  let fd=new FormData();fd.append("file",inp.files.item(0));
-  let res=await(await fetch("/csv",{method:"POST",body:fd})).json();
-  d=res.series;setTbl(res.steps);draw();if(res.kpi){document.getElementById("k1").innerText=res.kpi.th+" Н";document.getElementById("k2").innerText=res.kpi.cu+" А";document.getElementById("k3").innerText=res.kpi.rp+" RPM";document.getElementById("k4").innerText=res.kpi.ef+" г/Вт";document.getElementById("k5").innerText=res.kpi.tm+" °C";document.getElementById("k6").innerText=(res.kpi.ga||0)+" %";}
-  document.getElementById("st").innerText="Загружен файл: "+inp.files.item(0).name;
-}
+async function upCsv(inp){if(!inp.files.length)return;let fd=new FormData();fd.append("file",inp.files.item(0));let res=await(await fetch("/csv",{method:"POST",body:fd})).json();applyFull(res,"Анализ лога: "+inp.files.item(0).name);}
 </script></body></html>
