@@ -28,7 +28,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 <div class="st" id="st">Готов к работе. Загрузи лог с WB8 или запусти тест.</div>
 <div class="insights"><div class="ins-card">Оптимум КПД (точка)<b id="ins_best" style="color:#34d399">—</b></div><div class="ins-card">Пиковая мощность<b id="ins_w" style="color:#f87171">—</b></div><div class="ins-card">Просадка батареи 14S<b id="ins_v" style="color:#fbbf24">—</b></div><div class="ins-card">Длительность / Точки<b id="ins_t" style="color:#38bdf8">—</b></div></div>
 <div class="kpis"><div class="card"><div class="lbl">ПИК ТЯГИ</div><div class="val" id="k1" style="color:#38bdf8">0.0 Н</div></div><div class="card"><div class="lbl">МАКС ГАЗ</div><div class="val" id="k6" style="color:#fb923c">0.0 %</div></div><div class="card"><div class="lbl">ПИК ТОКА</div><div class="val" id="k2" style="color:#f87171">0.0 А</div></div><div class="card"><div class="lbl">МАКС RPM</div><div class="val" id="k3" style="color:#a78bfa">0 RPM</div></div><div class="card"><div class="lbl">ЛУЧШИЙ КПД</div><div class="val" id="k4" style="color:#34d399">0.00 г/Вт</div></div><div class="card"><div class="lbl">ТЕМП ESC</div><div class="val" id="k5" style="color:#fbbf24">0.0 °C</div></div></div>
-<div class="chart-hdr"><strong style="font-size:13px;color:#94a3b8">ТЕЛЕМЕТРИЯ СТЕНДА</strong><div class="grp"><button id="btn_t1" class="tab-btn act" onclick="setChartMode('time')">График во времени</button><button id="btn_t2" class="tab-btn" onclick="setChartMode('curve')">Сравнение ступеней (Столбцы)</button></div></div>
+<div class="chart-hdr"><strong style="font-size:13px;color:#94a3b8">ТЕЛЕМЕТРИЯ СТЕНДА</strong><div class="grp"><button id="btn_t1" class="tab-btn act" onclick="setChartMode('time')">График во времени</button><button id="btn_t2" class="tab-btn" onclick="setChartMode('curve')">Сравнение ступеней (Столбцы)</button><button id="btn_res" class="tab-btn" onclick="toggleRes()">Шаг: 0.05 с (ВКЛ)</button></div></div>
 <div id="box"><canvas id="cv"></canvas></div>
 <div class="chart-hdr" style="margin-top:14px">
   <div class="grp">
@@ -50,11 +50,47 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
   <table style="border:none;border-radius:0"><thead id="th_head" style="position:sticky;top:0;z-index:2"></thead><tbody id="tb"></tbody></table>
 </div><script>
 const box=document.getElementById("box"),cv=document.getElementById("cv"),ctx=cv.getContext("2d");
-let d={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]}, lastSteps=[], lastRaw=[], tblMode="raw", hoverIdx=-1, chartMode="time";
+let rawD={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]}, d={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};
+let lastSteps=[], lastRaw=[], tblMode="raw", hoverIdx=-1, chartMode="time", hiRes=true, zStart=0, zEnd=1;
+
+function buildSeries(){
+  if(!hiRes || rawD.t.length<2){ d=rawD; return; }
+  let out={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};
+  let t0=rawD.t.at(0), t1=rawD.t.at(-1), idx=0;
+  for(let curT=t0; curT<=t1+0.001; curT=Math.round((curT+0.05)*100)/100){
+    while(idx<rawD.t.length-2 && rawD.t.at(idx+1)<curT) idx++;
+    let ta=rawD.t.at(idx), tb=rawD.t.at(idx+1);
+    let k=(tb>ta)?Math.max(0,Math.min(1,(curT-ta)/(tb-ta))):0;
+    const lerp=(arr)=>arr&&arr.length>idx+1 ? +(arr.at(idx)+(arr.at(idx+1)-arr.at(idx))*k).toFixed(2) : (arr&&arr.length?arr.at(idx):0);
+    out.t.push(curT); out.tg.push(lerp(rawD.tg)); out.th.push(lerp(rawD.th));
+    out.cu.push(lerp(rawD.cu)); out.ef.push(lerp(rawD.ef)); out.ga.push(lerp(rawD.ga));
+    out.rp.push(Math.round(lerp(rawD.rp))); out.vl.push(lerp(rawD.vl));
+  }
+  d=out;
+}
+function toggleRes(){
+  hiRes=!hiRes;
+  document.getElementById("btn_res").innerText=hiRes?"Шаг: 0.05 с (ВКЛ)":"Шаг: Оригинал";
+  document.getElementById("btn_res").className="tab-btn"+(hiRes?" act":"");
+  buildSeries(); draw();
+}
+cv.addEventListener("wheel",e=>{
+  if(d.t.length<5)return; e.preventDefault();
+  let r=cv.getBoundingClientRect(), pw=box.clientWidth-104;
+  let pos=Math.max(0,Math.min(1,(e.clientX-r.left-52)/pw));
+  let span=zEnd-zStart, factor=e.deltaY>0?1.3:0.75;
+  let newSpan=Math.max(0.015,Math.min(1,span*factor));
+  let center=zStart+pos*span;
+  zStart=Math.max(0,center-pos*newSpan);
+  zEnd=Math.min(1,zStart+newSpan);
+  if(zEnd-zStart<newSpan)zStart=Math.max(0,zEnd-newSpan);
+  draw();
+},{passive:false});
+cv.addEventListener("dblclick",()=>{zStart=0;zEnd=1;draw();});
 cv.addEventListener("mousemove",e=>{
   if(d.t.length<2)return;
   let r=cv.getBoundingClientRect(),x=e.clientX-r.left,pw=box.clientWidth-104;
-  let tMin=d.t.at(0), tMax=Math.max(tMin+0.1, d.t.at(-1));
+  let fMin=d.t.at(0), fMax=Math.max(fMin+0.1, d.t.at(-1)); let tMin=fMin+(fMax-fMin)*zStart, tMax=fMin+(fMax-fMin)*zEnd;
   let targetT=tMin+Math.max(0,Math.min(1,(x-52)/pw))*(tMax-tMin);
   let bestI=0, bestD=1e9;
   for(let i=0;i<d.t.length;i++){let diff=Math.abs(d.t.at(i)-targetT);if(diff<bestD){bestD=diff;bestI=i;}}
@@ -110,7 +146,7 @@ function draw(){
   }
 
   let n=d.t.length;
-  let tMin=n>0?d.t.at(0):0, tMax=n>1?Math.max(tMin+0.1,d.t.at(-1)):10;
+  let fMin=n>0?d.t.at(0):0, fMax=n>1?Math.max(fMin+0.1,d.t.at(-1)):10; let tMin=fMin+(fMax-fMin)*zStart, tMax=fMin+(fMax-fMin)*zEnd;
   let getX=tVal=>pl+((tVal-tMin)/(tMax-tMin))*pw;
 
   let max1=Math.ceil(Math.max(10,...d.tg,...d.th,...(d.ga||[]))/10)*10;
@@ -140,7 +176,7 @@ function draw(){
   for(let k=0;k<=tSteps;k++){
     let tv=tMin+(tMax-tMin)*(k/tSteps), vx=getX(tv);
     ctx.strokeStyle="#161f30";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(vx,18);ctx.lineTo(vx,454);ctx.stroke();
-    ctx.fillStyle="#64748b";ctx.textAlign="center";ctx.fillText(tv.toFixed(1)+"с",vx,h-5);
+    ctx.fillStyle="#64748b";ctx.textAlign="center";ctx.fillText(tv.toFixed(2)+"с",vx,h-5);
   }
   ctx.textAlign="left";
 
@@ -165,7 +201,7 @@ function draw(){
         }
         ctx.stroke();
         // Если точек <= 250 — показываем реальные узлы замера по разрешению лога
-        if(n<=250){
+        let visN=d.t.filter(v=>v>=tMin&&v<=tMax).length; if(visN<=140){
           ctx.fillStyle=ln.c;
           for(let i=0;i<n;i++){
             let v=Math.max(0,ln.arr.at(i)), x=getX(d.t.at(i)), y=p.y0+p.hh-Math.min(1,v/ln.mx)*p.hh;
@@ -200,20 +236,20 @@ function draw(){
 window.onresize=draw;draw();
 
 function applyFull(res,title){
-  d=res.series;setTbl(res.steps, res.raw);draw();
+  rawD=res.series;zStart=0;zEnd=1;buildSeries();setTbl(res.steps, res.raw);draw();
   if(res.kpi){document.getElementById("k1").innerText=res.kpi.th+" Н";document.getElementById("k6").innerText=(res.kpi.ga||0)+" %";document.getElementById("k2").innerText=res.kpi.cu+" А";document.getElementById("k3").innerText=res.kpi.rp+" RPM";document.getElementById("k4").innerText=res.kpi.ef+" г/Вт";document.getElementById("k5").innerText=res.kpi.tm+" °C";}
   if(res.insights){let ins=res.insights;document.getElementById("ins_best").innerText=ins.best.ef>0?`${ins.best.ef} г/Вт @ ${ins.best.ga}% (${ins.best.th} Н)`:"Нет данных";document.getElementById("ins_w").innerText=ins.max_w+" Вт";document.getElementById("ins_v").innerText="Δ "+ins.v_sag+" В";document.getElementById("ins_t").innerText=ins.dur+" с ("+ins.pts+" точек)";}
   document.getElementById("st").innerText=title;
 }
 function go(){
-  d={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};setTbl([],[]);draw();
+  rawD={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};d=rawD;zStart=0;zEnd=1;setTbl([],[]);draw();
   let ws=new WebSocket("ws://"+location.host+"/ws");
   ws.onopen=()=>ws.send(JSON.stringify({src:document.getElementById("src").value,mode:document.getElementById("m").value,ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,steps:document.getElementById("steps_in").value,hold:document.getElementById("hold_in").value,max_c:document.getElementById("maxc_in").value}));
   ws.onmessage=e=>{
     let m=JSON.parse(e.data);if(m.log){document.getElementById("st").innerText=m.log;return;}
     if(m.done){let ttl=m.alarm?m.alarm:(m.stop?"АВАРИЙНЫЙ СТОП!":(m.name?"Загружен лог с WB8: "+m.name:"Тест завершён."));if(m.full)applyFull(m.full,ttl);else document.getElementById("st").innerText=ttl;return;}
     document.getElementById("st").innerText=m.s+" | "+m.t+" с | ESC: "+m.tm+"°C";document.getElementById("k1").innerText=m.th+" Н";document.getElementById("k6").innerText=(m.ga||0)+" %";document.getElementById("k2").innerText=m.cu+" А";document.getElementById("k3").innerText=m.rp+" RPM";document.getElementById("k4").innerText=m.ef+" г/Вт";document.getElementById("k5").innerText=m.vl+" В";
-    d.t.push(m.t);d.tg.push(m.tg);d.th.push(m.th);d.cu.push(m.cu);d.ef.push(m.ef);d.ga.push(m.ga||0);d.rp.push(m.rp||0);d.vl.push(m.vl||0);lastRaw.push({t:m.t,ph:"LIVE",tg:m.tg,ga:m.ga||0,th:m.th,rp:m.rp||0,cu:m.cu,vl:m.vl||0,tm:m.tm||0,ef:m.ef});if(tblMode==="raw")renderTbl();draw();
+    d.t.push(m.t);d.tg.push(m.tg);d.th.push(m.th);d.cu.push(m.cu);d.ef.push(m.ef);d.ga.push(m.ga||0);d.rp.push(m.rp||0);rawD.vl.push(m.vl||0);d=rawD;lastRaw.push({t:m.t,ph:"LIVE",tg:m.tg,ga:m.ga||0,th:m.th,rp:m.rp||0,cu:m.cu,vl:m.vl||0,tm:m.tm||0,ef:m.ef});if(tblMode==="raw")renderTbl();draw();
   };
 }
 async function upCsv(inp){if(!inp.files.length)return;let fd=new FormData();fd.append("file",inp.files.item(0));let res=await(await fetch("/csv",{method:"POST",body:fd})).json();applyFull(res,"Анализ лога: "+inp.files.item(0).name);}
