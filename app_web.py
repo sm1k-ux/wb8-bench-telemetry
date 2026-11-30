@@ -188,6 +188,82 @@ async def up_csv(file: UploadFile = File(...)):
     last_csv["name"], last_csv["txt"] = file.filename, txt
     return parse_csv_data(txt)
 
+@app.websocket("/ws_manual")
+async def ws_manual(ws: WebSocket):
+    await ws.accept()
+    ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    sftp = None
+    proc_task = None
+    running = False
+
+    async def run_wb_loop(cfg):
+        nonlocal sftp, running
+        try:
+            active_wb["ip"], active_wb["pwd"] = cfg["ip"], cfg["pwd"]
+            ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
+            sftp = ssh.open_sftp()
+            with sftp.open("/tmp/wb_manual_cmd.txt", "w") as f:
+                f.write("off|0\n")
+            tn = cfg.get("tune", {})
+            mtype = cfg.get("mtype", "lift")
+            esc_idx = int(cfg.get("esc_idx", 5))
+            max_curr = float(cfg.get("max_c", 80))
+            extra = f"--kp-up {tn.get('kp_up',-1)} --kp-dn {tn.get('kp_dn',-1)} --ki-up {tn.get('ki_up',-1)} --ki-dn {tn.get('ki_dn',-1)} --gas-min {tn.get('gas_min',-1)} --slew {tn.get('slew',-1)} --max-temp {tn.get('max_temp',85)} --min-volt {tn.get('min_volt',42)}"
+            cmd = f"/root/run_bench.sh --profile {mtype} --mode manual --steps 0 --hold 3600 --max-curr {max_curr} --esc-idx {esc_idx} {extra}"
+            _, stdout, stderr = ssh.exec_command(cmd)
+            chan = stdout.channel
+            await ws.send_json({"log": "Ручной пульт WB8 подключён и заармирован."})
+            while running and not chan.exit_status_ready():
+                if chan.recv_ready():
+                    ls = (await asyncio.to_thread(stdout.readline)).strip()
+                    if ls.startswith("LIVE|"):
+                        parts = ls.split("|")
+                        if len(parts) >= 10:
+                            _, ts_s, tg_s, th_s, cu_s, ga_s, rp_s, vl_s, tm_s, ef_s = parts[:10]
+                            await ws.send_json({"t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":float(ga_s),"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s)})
+                    elif ls:
+                        await ws.send_json({"log": ls})
+                await asyncio.sleep(0.02)
+        except Exception as ex:
+            try: await ws.send_json({"log": f"Ручной режим: {ex}", "stopped": 1})
+            except Exception: pass
+        finally:
+            running = False
+            try:
+                if sftp: sftp.close()
+                ssh.close()
+            except Exception: pass
+
+    try:
+        while True:
+            msg = await ws.receive_json()
+            act = msg.get("act")
+            if act == "connect" and not running:
+                running = True
+                proc_task = asyncio.create_task(run_wb_loop(msg))
+            elif act == "cmd" and sftp:
+                with sftp.open("/tmp/wb_manual_cmd.txt", "w") as f:
+                    f.write(f"{msg.get('kind','off')}|{msg.get('val',0)}\n")
+            elif act == "disconnect":
+                running = False
+                def kill_man():
+                    try:
+                        c = paramiko.SSHClient(); c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+                        c.connect(active_wb["ip"], username="root", password=active_wb["pwd"], timeout=3)
+                        c.exec_command("pkill -2 -f '[p]rop_test.py' 2>/dev/null; sleep 0.3; pkill -9 -f '[p]rop_test.py' 2>/dev/null")
+                        c.close()
+                    except Exception: pass
+                threading.Thread(target=kill_man, daemon=True).start()
+                await ws.send_json({"log": "Ручной пульт отключён, мотор остановлен.", "stopped": 1})
+    except WebSocketDisconnect:
+        running = False
+        try:
+            c = paramiko.SSHClient(); c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            c.connect(active_wb["ip"], username="root", password=active_wb["pwd"], timeout=3)
+            c.exec_command("pkill -2 -f '[p]rop_test.py' 2>/dev/null")
+            c.close()
+        except Exception: pass
+
 @app.websocket("/ws")
 async def ws_ep(ws: WebSocket):
     global stop_flag, wb_chan
