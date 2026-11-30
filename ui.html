@@ -34,7 +34,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 </select>
 <select id="m" onchange="applyPreset()"><option value="thrust">Пресет: Лесенка тяги (20→80 Н)</option><option value="throttle">Пресет: Лесенка газа (20→100%)</option><option value="endurance">Пресет: Ресурс 40 Н</option><option value="custom">Своя программа теста</option></select>
 <button class="go" onclick="go()">▶ Старт</button><button class="st-btn" onclick="fetch('/stop',{method:'POST'})">■ СТОП</button></div>
-<div class="grp"><input type="file" id="fc" hidden onchange="upCsv(this)"><button class="up" onclick="fc.click()">Загрузить CSV</button><button class="dl" onclick="window.location.href='/download'">⬇ Скачать CSV</button></div></div>
+<div class="grp"><input type="file" id="fc" hidden onchange="upCsv(this)"><button class="up" onclick="fc.click()">Загрузить CSV</button><button class="dl" onclick="window.location.href='/download'">⬇ Скачать CSV</button><button style="background:#475569;border:none" onclick="openSettings()">⚙ Настройки и пресеты</button></div></div>
 <div class="cfg-bar"><span id="steps_lbl">Ступени тяги (Н):</span> <input id="steps_in" value="20, 40, 60, 80, 60, 40, 20" style="width:200px"></span><span>Удержание (сек): <input id="hold_in" type="number" value="2" step="0.5" min="0.5" style="width:60px"></span><span>Отсечка тока (А): <input id="maxc_in" type="number" value="45" step="1" min="5" style="width:60px"></span></div>
 <div class="st" id="st">Готов к работе. Загрузи лог с WB8 или запусти тест.</div>
 <div class="insights"><div class="ins-card">Оптимум КПД (точка)<b id="ins_best" style="color:#34d399">—</b></div><div class="ins-card">Пиковая мощность<b id="ins_w" style="color:#f87171">—</b></div><div class="ins-card">Просадка батареи 14S<b id="ins_v" style="color:#fbbf24">—</b></div><div class="ins-card">Длительность / Точки<b id="ins_t" style="color:#38bdf8">—</b></div></div>
@@ -164,9 +164,9 @@ function syncProfileAndCat(){
     }
   }
 }
-function applyMType(){ syncProfileAndCat(); }
-function applyCat(){ syncProfileAndCat(); }
-function applyPreset(){let m=document.getElementById("m").value,si=document.getElementById("steps_in"),hi=document.getElementById("hold_in");if(m==="thrust"){si.value="20, 40, 60, 80, 60, 40, 20";hi.value="2";}else if(m==="throttle"){si.value="20, 40, 60, 80, 100, 60, 20";hi.value="2";}else if(m==="endurance"){si.value="40";hi.value="10";}}
+function applyMType(){ refreshMainSelectors(); }
+function applyCat(){ refreshMainSelectors(); }
+function applyPreset(){ applyPresetById(document.getElementById("m").value); } function _oldApplyPreset(){ applyPresetById(document.getElementById("m").value); } function _oldApplyPreset(){let m=document.getElementById("m").value,si=document.getElementById("steps_in"),hi=document.getElementById("hold_in");if(m==="thrust"){si.value="20, 40, 60, 80, 60, 40, 20";hi.value="2";}else if(m==="throttle"){si.value="20, 40, 60, 80, 100, 60, 20";hi.value="2";}else if(m==="endurance"){si.value="40";hi.value="10";}}
 function setTblMode(m){
   tblMode=m;
   document.getElementById("btn_m_raw").className="tab-btn"+(m==="raw"?" act":"");
@@ -321,7 +321,7 @@ function applyFull(res,title){
 function go(){
   rawD={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};d=rawD;zStart=0;zEnd=1;setTbl([],[]);draw();
   let ws=new WebSocket("ws://"+location.host+"/ws");
-  ws.onopen=()=>ws.send(JSON.stringify({mtype:document.getElementById("mtype").value,cat:document.getElementById("cat").value,src:document.getElementById("src").value,mode:document.getElementById("m").value,ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,motor:document.getElementById("motor_sel").value,steps:document.getElementById("steps_in").value,hold:document.getElementById("hold_in").value,max_c:document.getElementById("maxc_in").value}));
+  ws.onopen=()=>ws.send(JSON.stringify({mtype:document.getElementById("mtype").value,cat:document.getElementById("cat").value,src:document.getElementById("src").value,mode:document.getElementById("m").value,ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,motor:document.getElementById("motor_sel").value,steps:document.getElementById("steps_in").value,hold:document.getElementById("hold_in").value,max_c:document.getElementById("maxc_in").value,tune:(appCfg?appCfg.tuning[document.getElementById("mtype").value]:{}),tune:(appCfg?appCfg.tuning[document.getElementById("mtype").value]:{})}));
   ws.onmessage=e=>{
     let m=JSON.parse(e.data);if(m.log){document.getElementById("st").innerText=m.log;return;}
     if(m.done){let ttl=m.alarm?m.alarm:(m.stop?"АВАРИЙНЫЙ СТОП!":(m.name?"Загружен лог с WB8: "+m.name:"Тест завершён."));if(m.full)applyFull(m.full,ttl);else document.getElementById("st").innerText=ttl;return;}
@@ -330,4 +330,222 @@ function go(){
   };
 }
 async function upCsv(inp){if(!inp.files.length)return;let fd=new FormData();fd.append("file",inp.files.item(0));let res=await(await fetch("/csv",{method:"POST",body:fd})).json();applyFull(res,"Анализ лога: "+inp.files.item(0).name);}
-</script></body></html>
+let appCfg = null;
+async function loadCfg(){
+  appCfg = await (await fetch("/config")).json();
+  refreshMainSelectors();
+}
+function refreshMainSelectors(){
+  if(!appCfg) return;
+  let mt = document.getElementById("mtype").value, c = document.getElementById("cat").value;
+  let ms = document.getElementById("motor_sel"), mSel = document.getElementById("m");
+  let mList = appCfg.motors.filter(x => x.mtype === mt);
+  ms.innerHTML = mList.map(x => `<option value="${x.id}" data-esc="${x.esc}">${x.name}</option>`).join("");
+  if(mList.length){
+    let ei = document.getElementById("esc_idx");
+    if([...ei.options].some(o => o.value === String(mList.at(0).esc))) ei.value = String(mList.at(0).esc);
+  }
+  let pList = appCfg.presets.filter(x => x.mtype === mt && x.cat === c);
+  mSel.innerHTML = pList.map(p => `<option value="${p.id}">${p.name}</option>`).join("") + `<option value="custom">Своя программа теста</option>`;
+  if(pList.length) applyPresetById(pList.at(0).id);
+}
+function applyPresetById(pid){
+  if(!appCfg) return;
+  let p = appCfg.presets.find(x => x.id === pid);
+  if(!p) return;
+  document.getElementById("steps_in").value = p.steps;
+  document.getElementById("hold_in").value = p.hold;
+  document.getElementById("maxc_in").value = p.max_c;
+  document.getElementById("steps_lbl").innerText = p.cat === "noprop" ? "Ступени газа (%):" : "Ступени тяги (Н):";
+}
+function openSettings(){
+  if(!appCfg) return;
+  let mt = document.getElementById("mtype").value;
+  document.getElementById("tune_prof_lbl").innerText = mt === "lift" ? "ВЗЛЁТНЫЙ" : "МАРШЕВЫЙ";
+  let tn = appCfg.tuning[mt];
+  document.getElementById("t_kp_up").value = tn.kp_up; document.getElementById("t_kp_dn").value = tn.kp_dn;
+  document.getElementById("t_ki_up").value = tn.ki_up; document.getElementById("t_ki_dn").value = tn.ki_dn;
+  document.getElementById("t_gas_min").value = tn.gas_min; document.getElementById("t_slew").value = tn.slew;
+  document.getElementById("t_max_temp").value = tn.max_temp; document.getElementById("t_min_volt").value = tn.min_volt;
+  renderEditors();
+  document.getElementById("set_modal").style.display = "block";
+}
+function closeSettings(){ document.getElementById("set_modal").style.display = "none"; }
+function renderEditors(){
+  document.getElementById("ed_presets").innerHTML = appCfg.presets.map((p, i) => `
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 2fr 0.6fr 0.6fr auto;gap:6px;align-items:center">
+      <input value="${p.name}" onchange="appCfg.presets.at(${i}).name=this.value" placeholder="Название">
+      <select onchange="appCfg.presets.at(${i}).mtype=this.value"><option value="lift" ${p.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${p.mtype==="cruise"?"selected":""}>Маршевый</option></select>
+      <select onchange="appCfg.presets.at(${i}).cat=this.value"><option value="prop" ${p.cat==="prop"?"selected":""}>С винтом</option><option value="noprop" ${p.cat==="noprop"?"selected":""}>Без винта</option></select>
+      <input value="${p.steps}" onchange="appCfg.presets.at(${i}).steps=this.value" placeholder="Ступени">
+      <input type="number" value="${p.hold}" onchange="appCfg.presets.at(${i}).hold=+this.value" title="Удержание (с)">
+      <input type="number" value="${p.max_c}" onchange="appCfg.presets.at(${i}).max_c=+this.value" title="Отсечка тока (А)">
+      <button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.presets.splice(${i},1);renderEditors()">✕</button>
+    </div>`).join("");
+  document.getElementById("ed_motors").innerHTML = appCfg.motors.map((m, i) => `
+    <div style="display:grid;grid-template-columns:2.5fr 1.5fr 1fr 0.8fr auto;gap:6px;align-items:center">
+      <input value="${m.name}" onchange="appCfg.motors.at(${i}).name=this.value" placeholder="Отображаемое имя">
+      <input value="${m.id}" onchange="appCfg.motors.at(${i}).id=this.value" placeholder="Тег для файла">
+      <select onchange="appCfg.motors.at(${i}).mtype=this.value"><option value="lift" ${m.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${m.mtype==="cruise"?"selected":""}>Маршевый</option></select>
+      <input type="number" value="${m.esc}" onchange="appCfg.motors.at(${i}).esc=+this.value" title="ESC ID">
+      <button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.motors.splice(${i},1);renderEditors()">✕</button>
+    </div>`).join("");
+}
+function addPreset(){ appCfg.presets.push({id:"p"+Date.now(), name:"Новый пресет", mtype:document.getElementById("mtype").value, cat:document.getElementById("cat").value, steps:"20, 40, 20", hold:5, max_c:50}); renderEditors(); }
+function addMotor(){ appCfg.motors.push({id:"Motor_"+Date.now(), name:"Новый мотор", mtype:document.getElementById("mtype").value, esc:5}); renderEditors(); }
+async function saveSettings(){
+  let mt = document.getElementById("mtype").value;
+  appCfg.tuning[mt] = {
+    kp_up:+document.getElementById("t_kp_up").value, kp_dn:+document.getElementById("t_kp_dn").value,
+    ki_up:+document.getElementById("t_ki_up").value, ki_dn:+document.getElementById("t_ki_dn").value,
+    gas_min:+document.getElementById("t_gas_min").value, slew:+document.getElementById("t_slew").value,
+    max_temp:+document.getElementById("t_max_temp").value, min_volt:+document.getElementById("t_min_volt").value
+  };
+  await fetch("/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(appCfg)});
+  refreshMainSelectors(); closeSettings();
+  document.getElementById("st").innerText="Настройки и пресеты сохранены в config.json!";
+}
+loadCfg();
+
+let appCfg = null;
+async function loadCfg(){
+  appCfg = await (await fetch("/config")).json();
+  refreshMainSelectors();
+}
+function refreshMainSelectors(){
+  if(!appCfg) return;
+  let mt = document.getElementById("mtype").value, c = document.getElementById("cat").value;
+  let ms = document.getElementById("motor_sel"), mSel = document.getElementById("m");
+  let mList = appCfg.motors.filter(x => x.mtype === mt);
+  ms.innerHTML = mList.map(x => `<option value="${x.id}" data-esc="${x.esc}">${x.name}</option>`).join("");
+  if(mList.length){
+    let ei = document.getElementById("esc_idx");
+    if([...ei.options].some(o => o.value === String(mList.at(0).esc))) ei.value = String(mList.at(0).esc);
+  }
+  let pList = appCfg.presets.filter(x => x.mtype === mt && x.cat === c);
+  mSel.innerHTML = pList.map(p => `<option value="${p.id}">${p.name}</option>`).join("") + `<option value="custom">Своя программа теста</option>`;
+  if(pList.length) applyPresetById(pList.at(0).id);
+}
+function applyPresetById(pid){
+  if(!appCfg) return;
+  let p = appCfg.presets.find(x => x.id === pid);
+  if(!p) return;
+  document.getElementById("steps_in").value = p.steps;
+  document.getElementById("hold_in").value = p.hold;
+  document.getElementById("maxc_in").value = p.max_c;
+  document.getElementById("steps_lbl").innerText = p.cat === "noprop" ? "Ступени газа (%):" : "Ступени тяги (Н):";
+}
+function openSettings(){
+  if(!appCfg) return;
+  let mt = document.getElementById("mtype").value;
+  document.getElementById("tune_prof_lbl").innerText = mt === "lift" ? "ВЗЛЁТНЫЙ" : "МАРШЕВЫЙ";
+  let tn = appCfg.tuning[mt];
+  document.getElementById("t_kp_up").value = tn.kp_up; document.getElementById("t_kp_dn").value = tn.kp_dn;
+  document.getElementById("t_ki_up").value = tn.ki_up; document.getElementById("t_ki_dn").value = tn.ki_dn;
+  document.getElementById("t_gas_min").value = tn.gas_min; document.getElementById("t_slew").value = tn.slew;
+  document.getElementById("t_max_temp").value = tn.max_temp; document.getElementById("t_min_volt").value = tn.min_volt;
+  renderEditors();
+  document.getElementById("set_modal").style.display = "block";
+}
+function closeSettings(){ document.getElementById("set_modal").style.display = "none"; }
+function renderEditors(){
+  document.getElementById("ed_presets").innerHTML = appCfg.presets.map((p, i) => `
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 2fr 0.6fr 0.6fr auto;gap:6px;align-items:center">
+      <input value="${p.name}" onchange="appCfg.presets.at(${i}).name=this.value" placeholder="Название">
+      <select onchange="appCfg.presets.at(${i}).mtype=this.value"><option value="lift" ${p.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${p.mtype==="cruise"?"selected":""}>Маршевый</option></select>
+      <select onchange="appCfg.presets.at(${i}).cat=this.value"><option value="prop" ${p.cat==="prop"?"selected":""}>С винтом</option><option value="noprop" ${p.cat==="noprop"?"selected":""}>Без винта</option></select>
+      <input value="${p.steps}" onchange="appCfg.presets.at(${i}).steps=this.value" placeholder="Ступени">
+      <input type="number" value="${p.hold}" onchange="appCfg.presets.at(${i}).hold=+this.value" title="Удержание (с)">
+      <input type="number" value="${p.max_c}" onchange="appCfg.presets.at(${i}).max_c=+this.value" title="Отсечка тока (А)">
+      <button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.presets.splice(${i},1);renderEditors()">✕</button>
+    </div>`).join("");
+  document.getElementById("ed_motors").innerHTML = appCfg.motors.map((m, i) => `
+    <div style="display:grid;grid-template-columns:2.5fr 1.5fr 1fr 0.8fr auto;gap:6px;align-items:center">
+      <input value="${m.name}" onchange="appCfg.motors.at(${i}).name=this.value" placeholder="Отображаемое имя">
+      <input value="${m.id}" onchange="appCfg.motors.at(${i}).id=this.value" placeholder="Тег для файла">
+      <select onchange="appCfg.motors.at(${i}).mtype=this.value"><option value="lift" ${m.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${m.mtype==="cruise"?"selected":""}>Маршевый</option></select>
+      <input type="number" value="${m.esc}" onchange="appCfg.motors.at(${i}).esc=+this.value" title="ESC ID">
+      <button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.motors.splice(${i},1);renderEditors()">✕</button>
+    </div>`).join("");
+}
+function addPreset(){ appCfg.presets.push({id:"p"+Date.now(), name:"Новый пресет", mtype:document.getElementById("mtype").value, cat:document.getElementById("cat").value, steps:"20, 40, 20", hold:5, max_c:50}); renderEditors(); }
+function addMotor(){ appCfg.motors.push({id:"Motor_"+Date.now(), name:"Новый мотор", mtype:document.getElementById("mtype").value, esc:5}); renderEditors(); }
+async function saveSettings(){
+  let mt = document.getElementById("mtype").value;
+  appCfg.tuning[mt] = {
+    kp_up:+document.getElementById("t_kp_up").value, kp_dn:+document.getElementById("t_kp_dn").value,
+    ki_up:+document.getElementById("t_ki_up").value, ki_dn:+document.getElementById("t_ki_dn").value,
+    gas_min:+document.getElementById("t_gas_min").value, slew:+document.getElementById("t_slew").value,
+    max_temp:+document.getElementById("t_max_temp").value, min_volt:+document.getElementById("t_min_volt").value
+  };
+  await fetch("/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(appCfg)});
+  refreshMainSelectors(); closeSettings();
+  document.getElementById("st").innerText="Настройки и пресеты сохранены в config.json!";
+}
+loadCfg();
+
+</script><div id="set_modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.85);z-index:50;overflow-y:auto;padding:24px">
+  <div style="max-width:860px;margin:0 auto;background:#111827;border:1px solid #334155;border-radius:14px;padding:20px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <strong style="font-size:18px;color:#f8fafc">⚙ Редактор пресетов, моторов и параметров ПИД</strong>
+      <div class="grp"><button style="background:#16a34a;border:none" onclick="saveSettings()">💾 Сохранить всё</button><button style="background:#334155;border:none" onclick="closeSettings()">✕ Закрыть</button></div>
+    </div>
+
+    <div style="margin-bottom:16px;background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px"><strong style="color:#38bdf8">1. Пресеты тестирования (можно переименовывать и менять шаги)</strong><button style="background:#2563eb;border:none;padding:4px 10px;font-size:12px" onclick="addPreset()">+ Новый пресет</button></div>
+      <div id="ed_presets" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+
+    <div style="margin-bottom:16px;background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px"><strong style="color:#a78bfa">2. Моторы и связки ESC</strong><button style="background:#2563eb;border:none;padding:4px 10px;font-size:12px" onclick="addMotor()">+ Добавить мотор</button></div>
+      <div id="ed_motors" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+
+    <div style="background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b">
+      <strong style="color:#34d399;display:block;margin-bottom:8px">3. Тонкие параметры ПИД и защит стенда (для текущего профиля: <span id="tune_prof_lbl"></span>)</strong>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:12px">
+        <label>KP вверх:<br><input id="t_kp_up" type="number" step="0.01" style="width:90%"></label>
+        <label>KP вниз:<br><input id="t_kp_dn" type="number" step="0.01" style="width:90%"></label>
+        <label>KI вверх:<br><input id="t_ki_up" type="number" step="0.01" style="width:90%"></label>
+        <label>KI вниз:<br><input id="t_ki_dn" type="number" step="0.01" style="width:90%"></label>
+        <label>Мин. газ старта (%):<br><input id="t_gas_min" type="number" step="0.5" style="width:90%"></label>
+        <label>Макс. рампа (%/с):<br><input id="t_slew" type="number" step="1" style="width:90%"></label>
+        <label>Отсечка темп ESC (°C):<br><input id="t_max_temp" type="number" step="1" style="width:90%"></label>
+        <label>Мин. вольтаж АКБ (В):<br><input id="t_min_volt" type="number" step="0.5" style="width:90%"></label>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="set_modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.85);z-index:50;overflow-y:auto;padding:24px">
+  <div style="max-width:860px;margin:0 auto;background:#111827;border:1px solid #334155;border-radius:14px;padding:20px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <strong style="font-size:18px;color:#f8fafc">⚙ Редактор пресетов, моторов и параметров ПИД</strong>
+      <div class="grp"><button style="background:#16a34a;border:none" onclick="saveSettings()">💾 Сохранить всё</button><button style="background:#334155;border:none" onclick="closeSettings()">✕ Закрыть</button></div>
+    </div>
+
+    <div style="margin-bottom:16px;background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px"><strong style="color:#38bdf8">1. Пресеты тестирования (можно переименовывать и менять шаги)</strong><button style="background:#2563eb;border:none;padding:4px 10px;font-size:12px" onclick="addPreset()">+ Новый пресет</button></div>
+      <div id="ed_presets" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+
+    <div style="margin-bottom:16px;background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px"><strong style="color:#a78bfa">2. Моторы и связки ESC</strong><button style="background:#2563eb;border:none;padding:4px 10px;font-size:12px" onclick="addMotor()">+ Добавить мотор</button></div>
+      <div id="ed_motors" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+
+    <div style="background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b">
+      <strong style="color:#34d399;display:block;margin-bottom:8px">3. Тонкие параметры ПИД и защит стенда (для текущего профиля: <span id="tune_prof_lbl"></span>)</strong>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:12px">
+        <label>KP вверх:<br><input id="t_kp_up" type="number" step="0.01" style="width:90%"></label>
+        <label>KP вниз:<br><input id="t_kp_dn" type="number" step="0.01" style="width:90%"></label>
+        <label>KI вверх:<br><input id="t_ki_up" type="number" step="0.01" style="width:90%"></label>
+        <label>KI вниз:<br><input id="t_ki_dn" type="number" step="0.01" style="width:90%"></label>
+        <label>Мин. газ старта (%):<br><input id="t_gas_min" type="number" step="0.5" style="width:90%"></label>
+        <label>Макс. рампа (%/с):<br><input id="t_slew" type="number" step="1" style="width:90%"></label>
+        <label>Отсечка темп ESC (°C):<br><input id="t_max_temp" type="number" step="1" style="width:90%"></label>
+        <label>Мин. вольтаж АКБ (В):<br><input id="t_min_volt" type="number" step="0.5" style="width:90%"></label>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>

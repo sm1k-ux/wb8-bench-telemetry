@@ -99,6 +99,36 @@ def parse_csv_data(txt, custom_steps=None):
         "insights": insights
     }
 
+DEFAULT_CFG = {
+    "motors": [
+        {"id": "8017_KV120_V120", "name": "Взлётный: KV120 + V120", "mtype": "lift", "esc": 5},
+        {"id": "TMotor_KV170_M260", "name": "Маршевый: T-Motor KV170 + M260", "mtype": "cruise", "esc": 8}
+    ],
+    "presets": [
+        {"id": "p1", "name": "Взлётный: С винтом (20→100 Н)", "mtype": "lift", "cat": "prop", "steps": "20, 40, 60, 80, 100, 80, 60, 40, 20", "hold": 7, "max_c": 100},
+        {"id": "p2", "name": "Взлётный: Без винта (15→40%)", "mtype": "lift", "cat": "noprop", "steps": "15, 20, 25, 30, 35, 40, 35, 30, 25, 20, 15", "hold": 5, "max_c": 15},
+        {"id": "p3", "name": "Маршевый: С винтом (20→80 Н)", "mtype": "cruise", "cat": "prop", "steps": "20, 40, 60, 80, 60, 40, 20", "hold": 7, "max_c": 80},
+        {"id": "p4", "name": "Маршевый: Без винта (5→30%)", "mtype": "cruise", "cat": "noprop", "steps": "5, 10, 15, 20, 25, 30, 25, 20, 15, 10, 5", "hold": 5, "max_c": 15}
+    ],
+    "tuning": {
+        "lift": {"kp_up": 0.48, "kp_dn": 0.52, "ki_up": 0.42, "ki_dn": 0.46, "gas_min": 14.0, "slew": 18.0, "max_temp": 85.0, "min_volt": 42.0},
+        "cruise": {"kp_up": 0.40, "kp_dn": 0.45, "ki_up": 0.34, "ki_dn": 0.38, "gas_min": 5.0, "slew": 55.0, "max_temp": 85.0, "min_volt": 42.0}
+    }
+}
+
+@app.get("/config")
+async def get_cfg():
+    if os.path.exists("config.json"):
+        try: return json.load(open("config.json", encoding="utf-8"))
+        except Exception: pass
+    json.dump(DEFAULT_CFG, open("config.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    return DEFAULT_CFG
+
+@app.post("/config")
+async def save_cfg(data: dict):
+    json.dump(data, open("config.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    return {"ok": True}
+
 @app.get("/", response_class=HTMLResponse)
 async def home(): return open("ui.html", encoding="utf-8").read()
 
@@ -214,7 +244,9 @@ async def ws_ep(ws: WebSocket):
             sftp_init.chmod("/root/run_bench.sh", 0o755)
             sftp_init.close()
 
-            cmd = f"/root/run_bench.sh --profile {mtype} --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
+            tn = cfg.get("tune", {})
+            extra_flags = f"--kp-up {tn.get('kp_up',-1)} --kp-dn {tn.get('kp_dn',-1)} --ki-up {tn.get('ki_up',-1)} --ki-dn {tn.get('ki_dn',-1)} --gas-min {tn.get('gas_min',-1)} --slew {tn.get('slew',-1)} --max-temp {tn.get('max_temp',85)} --min-volt {tn.get('min_volt',42)}"
+            cmd = f"/root/run_bench.sh --profile {mtype} --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx} {extra_flags}"
             print(">>> RUNNING CLEAN WRAPPER:", cmd, flush=True)
             stdin, stdout, stderr = ssh.exec_command(cmd)
             chan = stdout.channel
