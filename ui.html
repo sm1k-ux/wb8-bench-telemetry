@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>WB стенд</title><style>
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>WB стенд</title><style>*{box-sizing:border-box}
 body{background:#090d16;color:#e2e8f0;font-family:-apple-system,sans-serif;margin:0;padding:18px}
 .top{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 .cfg-bar{display:flex;gap:10px;align-items:center;background:#111827;border:1px solid #1f2937;padding:10px 14px;border-radius:10px;margin-bottom:10px;flex-wrap:wrap;font-size:12px}
@@ -373,7 +373,7 @@ function openSettings(){
 function closeSettings(){ document.getElementById("set_modal").style.display = "none"; }
 function renderEditors(){
   document.getElementById("ed_presets").innerHTML = appCfg.presets.map((p, i) => `
-    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 2fr 0.6fr 0.6fr auto;gap:6px;align-items:center">
+    <div style="display:grid;grid-template-columns:2.4fr 115px 115px 2.2fr 68px 75px 34px;gap:6px;align-items:center">
       <input value="${p.name}" onchange="appCfg.presets.at(${i}).name=this.value" placeholder="Название">
       <select onchange="appCfg.presets.at(${i}).mtype=this.value"><option value="lift" ${p.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${p.mtype==="cruise"?"selected":""}>Маршевый</option></select>
       <select onchange="appCfg.presets.at(${i}).cat=this.value"><option value="prop" ${p.cat==="prop"?"selected":""}>С винтом</option><option value="noprop" ${p.cat==="noprop"?"selected":""}>Без винта</option></select>
@@ -383,7 +383,7 @@ function renderEditors(){
       <button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.presets.splice(${i},1);renderEditors()">✕</button>
     </div>`).join("");
   document.getElementById("ed_motors").innerHTML = appCfg.motors.map((m, i) => `
-    <div style="display:grid;grid-template-columns:2.5fr 1.5fr 1fr 0.8fr auto;gap:6px;align-items:center">
+    <div style="display:grid;grid-template-columns:2.5fr 1.8fr 130px 80px 34px;gap:6px;align-items:center">
       <input value="${m.name}" onchange="appCfg.motors.at(${i}).name=this.value" placeholder="Отображаемое имя">
       <input value="${m.id}" onchange="appCfg.motors.at(${i}).id=this.value" placeholder="Тег для файла">
       <select onchange="appCfg.motors.at(${i}).mtype=this.value"><option value="lift" ${m.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${m.mtype==="cruise"?"selected":""}>Маршевый</option></select>
@@ -450,7 +450,7 @@ function openSettings(){
 function closeSettings(){ document.getElementById("set_modal").style.display = "none"; }
 function renderEditors(){
   document.getElementById("ed_presets").innerHTML = appCfg.presets.map((p, i) => `
-    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 2fr 0.6fr 0.6fr auto;gap:6px;align-items:center">
+    <div style="display:grid;grid-template-columns:2.4fr 115px 115px 2.2fr 68px 75px 34px;gap:6px;align-items:center">
       <input value="${p.name}" onchange="appCfg.presets.at(${i}).name=this.value" placeholder="Название">
       <select onchange="appCfg.presets.at(${i}).mtype=this.value"><option value="lift" ${p.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${p.mtype==="cruise"?"selected":""}>Маршевый</option></select>
       <select onchange="appCfg.presets.at(${i}).cat=this.value"><option value="prop" ${p.cat==="prop"?"selected":""}>С винтом</option><option value="noprop" ${p.cat==="noprop"?"selected":""}>Без винта</option></select>
@@ -460,7 +460,7 @@ function renderEditors(){
       <button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.presets.splice(${i},1);renderEditors()">✕</button>
     </div>`).join("");
   document.getElementById("ed_motors").innerHTML = appCfg.motors.map((m, i) => `
-    <div style="display:grid;grid-template-columns:2.5fr 1.5fr 1fr 0.8fr auto;gap:6px;align-items:center">
+    <div style="display:grid;grid-template-columns:2.5fr 1.8fr 130px 80px 34px;gap:6px;align-items:center">
       <input value="${m.name}" onchange="appCfg.motors.at(${i}).name=this.value" placeholder="Отображаемое имя">
       <input value="${m.id}" onchange="appCfg.motors.at(${i}).id=this.value" placeholder="Тег для файла">
       <select onchange="appCfg.motors.at(${i}).mtype=this.value"><option value="lift" ${m.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${m.mtype==="cruise"?"selected":""}>Маршевый</option></select>
@@ -485,7 +485,7 @@ async function saveSettings(){
 loadCfg();
 
 </script><div id="set_modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.85);z-index:50;overflow-y:auto;padding:24px">
-  <div style="max-width:860px;margin:0 auto;background:#111827;border:1px solid #334155;border-radius:14px;padding:20px">
+  <div style="max-width:1100px;width:96%;margin:0 auto;box-sizing:border-box;background:#111827;border:1px solid #334155;border-radius:14px;padding:20px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
       <strong style="font-size:18px;color:#f8fafc">⚙ Редактор пресетов, моторов и параметров ПИД</strong>
       <div class="grp"><button style="background:#16a34a;border:none" onclick="saveSettings()">💾 Сохранить всё</button><button style="background:#334155;border:none" onclick="closeSettings()">✕ Закрыть</button></div>
@@ -517,7 +517,7 @@ loadCfg();
   </div>
 </div>
 <div id="set_modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.85);z-index:50;overflow-y:auto;padding:24px">
-  <div style="max-width:860px;margin:0 auto;background:#111827;border:1px solid #334155;border-radius:14px;padding:20px">
+  <div style="max-width:1100px;width:96%;margin:0 auto;box-sizing:border-box;background:#111827;border:1px solid #334155;border-radius:14px;padding:20px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
       <strong style="font-size:18px;color:#f8fafc">⚙ Редактор пресетов, моторов и параметров ПИД</strong>
       <div class="grp"><button style="background:#16a34a;border:none" onclick="saveSettings()">💾 Сохранить всё</button><button style="background:#334155;border:none" onclick="closeSettings()">✕ Закрыть</button></div>
@@ -596,8 +596,8 @@ function openSettings(){
 }
 function closeSettings(){ document.getElementById("set_modal").style.display="none"; }
 function renderEditors(){
-  document.getElementById("ed_presets").innerHTML=appCfg.presets.map((p,i)=>`<div style="display:grid;grid-template-columns:2fr 1fr 1fr 2fr 0.6fr 0.6fr auto;gap:6px"><input value="${p.name}" onchange="appCfg.presets.at(${i}).name=this.value"><select onchange="appCfg.presets.at(${i}).mtype=this.value"><option value="lift" ${p.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${p.mtype==="cruise"?"selected":""}>Маршевый</option></select><select onchange="appCfg.presets.at(${i}).cat=this.value"><option value="prop" ${p.cat==="prop"?"selected":""}>С винтом</option><option value="noprop" ${p.cat==="noprop"?"selected":""}>Без винта</option></select><input value="${p.steps}" onchange="appCfg.presets.at(${i}).steps=this.value"><input type="number" value="${p.hold}" onchange="appCfg.presets.at(${i}).hold=+this.value"><input type="number" value="${p.max_c}" onchange="appCfg.presets.at(${i}).max_c=+this.value"><button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.presets.splice(${i},1);renderEditors()">✕</button></div>`).join("");
-  document.getElementById("ed_motors").innerHTML=appCfg.motors.map((m,i)=>`<div style="display:grid;grid-template-columns:2.5fr 1.5fr 1fr 0.8fr auto;gap:6px"><input value="${m.name}" onchange="appCfg.motors.at(${i}).name=this.value"><input value="${m.id}" onchange="appCfg.motors.at(${i}).id=this.value"><select onchange="appCfg.motors.at(${i}).mtype=this.value"><option value="lift" ${m.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${m.mtype==="cruise"?"selected":""}>Маршевый</option></select><input type="number" value="${m.esc}" onchange="appCfg.motors.at(${i}).esc=+this.value"><button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.motors.splice(${i},1);renderEditors()">✕</button></div>`).join("");
+  document.getElementById("ed_presets").innerHTML=appCfg.presets.map((p,i)=>`<div style="display:grid;grid-template-columns:2.4fr 115px 115px 2.2fr 68px 75px 34px;gap:6px"><input value="${p.name}" onchange="appCfg.presets.at(${i}).name=this.value"><select onchange="appCfg.presets.at(${i}).mtype=this.value"><option value="lift" ${p.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${p.mtype==="cruise"?"selected":""}>Маршевый</option></select><select onchange="appCfg.presets.at(${i}).cat=this.value"><option value="prop" ${p.cat==="prop"?"selected":""}>С винтом</option><option value="noprop" ${p.cat==="noprop"?"selected":""}>Без винта</option></select><input value="${p.steps}" onchange="appCfg.presets.at(${i}).steps=this.value"><input type="number" value="${p.hold}" onchange="appCfg.presets.at(${i}).hold=+this.value"><input type="number" value="${p.max_c}" onchange="appCfg.presets.at(${i}).max_c=+this.value"><button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.presets.splice(${i},1);renderEditors()">✕</button></div>`).join("");
+  document.getElementById("ed_motors").innerHTML=appCfg.motors.map((m,i)=>`<div style="display:grid;grid-template-columns:2.5fr 1.8fr 130px 80px 34px;gap:6px"><input value="${m.name}" onchange="appCfg.motors.at(${i}).name=this.value"><input value="${m.id}" onchange="appCfg.motors.at(${i}).id=this.value"><select onchange="appCfg.motors.at(${i}).mtype=this.value"><option value="lift" ${m.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${m.mtype==="cruise"?"selected":""}>Маршевый</option></select><input type="number" value="${m.esc}" onchange="appCfg.motors.at(${i}).esc=+this.value"><button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.motors.splice(${i},1);renderEditors()">✕</button></div>`).join("");
 }
 function addPreset(){ appCfg.presets.push({id:"p"+Date.now(),name:"Новый пресет",mtype:document.getElementById("mtype").value,cat:document.getElementById("cat").value,steps:"20, 40, 20",hold:5,max_c:50});renderEditors(); }
 function addMotor(){ appCfg.motors.push({id:"Motor_"+Date.now(),name:"Новый мотор",mtype:document.getElementById("mtype").value,esc:5});renderEditors(); }
