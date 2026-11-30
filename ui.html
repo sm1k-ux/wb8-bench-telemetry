@@ -29,8 +29,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
   <button style="background:#0284c7;border:none" onclick="scanEsc()">🔍 Найти моторы</button>
 </span>
 <select id="motor_sel" title="Модель мотора" style="border-color:#a78bfa;color:#e2e8f0">
-  <option value="280120">Взлётный: 280120</option>
-  <option value="140120">Взлётный: 140120</option>
+  <option value="8017_KV120">Взлётный: 8017 KV120</option>
   <option value="Lift_Custom">Взлётный: Другой</option>
 </select>
 <select id="m" onchange="applyPreset()"><option value="thrust">Пресет: Лесенка тяги (20→80 Н)</option><option value="throttle">Пресет: Лесенка газа (20→100%)</option><option value="endurance">Пресет: Ресурс 40 Н</option><option value="custom">Своя программа теста</option></select>
@@ -138,11 +137,11 @@ async function scanEsc(){
 function applyMType(){
   let mt=document.getElementById("mtype").value, ms=document.getElementById("motor_sel"), ei=document.getElementById("esc_idx");
   if(mt==="lift"){
-    ms.innerHTML='<option value="280120">Взлётный: 280120</option><option value="140120">Взлётный: 140120</option><option value="Lift_Custom">Взлётный: Другой</option>';
-    if([...ei.options].some(o=>o.value==="4")) ei.value="4";
-  } else {
-    ms.innerHTML='<option value="8017_KV120">Маршевый: 8017 KV120</option><option value="Cruise_Custom">Маршевый: Другой</option>';
+    ms.innerHTML='<option value="8017_KV120">Взлётный: 8017 KV120</option><option value="Lift_Custom">Взлётный: Другой</option>';
     if([...ei.options].some(o=>o.value==="5")) ei.value="5";
+  } else {
+    ms.innerHTML='<option value="280120">Маршевый: 280120</option><option value="140120">Маршевый: 140120</option><option value="Cruise_Custom">Маршевый: Другой</option>';
+    if([...ei.options].some(o=>o.value==="4")) ei.value="4";
   }
 }
 function applyCat(){
