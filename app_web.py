@@ -160,7 +160,7 @@ async def ws_ep(ws: WebSocket):
                 if stop_flag: break
                 t += 0.05
                 if cat == "noprop":
-                    tn = tgt; ct = 0.0; tp = tgt
+                    tn = min(100.0, max(0.0, tgt)); ct = 0.0; tp = tn
                     rpm = int(180 + (tp / 100.0) * 6200 + math.cos(t * 9) * 20)
                     cur = round(0.8 + (tp / 100.0) * 4.5, 2)
                     vlt = 56.8 - cur * 0.03; tmp += cur * 0.001

@@ -36,7 +36,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 <select id="m" onchange="applyPreset()"><option value="thrust">Пресет: Лесенка тяги (20→80 Н)</option><option value="throttle">Пресет: Лесенка газа (20→100%)</option><option value="endurance">Пресет: Ресурс 40 Н</option><option value="custom">Своя программа теста</option></select>
 <button class="go" onclick="go()">▶ Старт</button><button class="st-btn" onclick="fetch('/stop',{method:'POST'})">■ СТОП</button></div>
 <div class="grp"><input type="file" id="fc" hidden onchange="upCsv(this)"><button class="up" onclick="fc.click()">Загрузить CSV</button><button class="dl" onclick="window.location.href='/download'">⬇ Скачать CSV</button></div></div>
-<div class="cfg-bar"><span>Ступени: <input id="steps_in" value="20, 40, 60, 80, 60, 40, 20" style="width:200px"></span><span>Удержание (сек): <input id="hold_in" type="number" value="2" step="0.5" min="0.5" style="width:60px"></span><span>Отсечка тока (А): <input id="maxc_in" type="number" value="45" step="1" min="5" style="width:60px"></span></div>
+<div class="cfg-bar"><span id="steps_lbl">Ступени тяги (Н):</span> <input id="steps_in" value="20, 40, 60, 80, 60, 40, 20" style="width:200px"></span><span>Удержание (сек): <input id="hold_in" type="number" value="2" step="0.5" min="0.5" style="width:60px"></span><span>Отсечка тока (А): <input id="maxc_in" type="number" value="45" step="1" min="5" style="width:60px"></span></div>
 <div class="st" id="st">Готов к работе. Загрузи лог с WB8 или запусти тест.</div>
 <div class="insights"><div class="ins-card">Оптимум КПД (точка)<b id="ins_best" style="color:#34d399">—</b></div><div class="ins-card">Пиковая мощность<b id="ins_w" style="color:#f87171">—</b></div><div class="ins-card">Просадка батареи 14S<b id="ins_v" style="color:#fbbf24">—</b></div><div class="ins-card">Длительность / Точки<b id="ins_t" style="color:#38bdf8">—</b></div></div>
 <div class="kpis"><div class="card"><div class="lbl">ПИК ТЯГИ</div><div class="val" id="k1" style="color:#38bdf8">0.0 Н</div></div><div class="card"><div class="lbl">МАКС ГАЗ</div><div class="val" id="k6" style="color:#fb923c">0.0 %</div></div><div class="card"><div class="lbl">ПИК ТОКА</div><div class="val" id="k2" style="color:#f87171">0.0 А</div></div><div class="card"><div class="lbl">МАКС RPM</div><div class="val" id="k3" style="color:#a78bfa">0 RPM</div></div><div class="card"><div class="lbl">ЛУЧШИЙ КПД</div><div class="val" id="k4" style="color:#34d399">0.00 г/Вт</div></div><div class="card"><div class="lbl">ТЕМП ESC</div><div class="val" id="k5" style="color:#fbbf24">0.0 °C</div></div></div>
@@ -139,10 +139,10 @@ function applyCat(){
   let c=document.getElementById("cat").value, m=document.getElementById("m"), si=document.getElementById("steps_in"), hi=document.getElementById("hold_in"), mc=document.getElementById("maxc_in");
   if(c==="noprop"){
     m.value="throttle"; si.value="10, 20, 30, 40, 30, 20, 10"; hi.value="3"; mc.value="15";
-    document.getElementById("st").innerText="Режим БЕЗ ВИНТА: ПИД тяги отключён, безопасный прогон по % газа (лимит тока 15 А).";
+    document.getElementById("steps_lbl").innerText="Ступени газа (%):";document.getElementById("st").innerText="Режим БЕЗ ВИНТА: уставка строго в % газа (лимит тока 15 А).";
   } else {
     m.value="thrust"; si.value="20, 40, 60, 80, 60, 40, 20"; hi.value="7"; mc.value="80";
-    document.getElementById("st").innerText="Режим С ВИНТОМ: активна эталонная ПИД-регуляция по тяге (Н).";
+    document.getElementById("steps_lbl").innerText="Ступени тяги (Н):";document.getElementById("st").innerText="Режим С ВИНТОМ: активна эталонная ПИД-регуляция по тяге (Н).";
   }
 }
 function applyPreset(){let m=document.getElementById("m").value,si=document.getElementById("steps_in"),hi=document.getElementById("hold_in");if(m==="thrust"){si.value="20, 40, 60, 80, 60, 40, 20";hi.value="2";}else if(m==="throttle"){si.value="20, 40, 60, 80, 100, 60, 20";hi.value="2";}else if(m==="endurance"){si.value="40";hi.value="10";}}
