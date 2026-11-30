@@ -19,6 +19,7 @@ table{width:100%;border-collapse:collapse;background:#111827;border-radius:10px;
 th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size:13px}th{background:#0f172a;color:#94a3b8}
 </style></head><body>
 <div class="top"><div class="grp"><strong style="font-size:17px">WB стенд</strong>
+<select id="cat" onchange="applyCat()" style="border-color:#38bdf8;color:#38bdf8"><option value="prop">С винтом (ПИД тяги)</option><option value="noprop">Без винта (Холостой ход %)</option></select>
 <select id="src" onchange="togWb()"><option value="sim">Симуляция (Дома)</option><option value="wb">Реальный WB8 (SSH)</option></select>
 <span id="wb_cfg" style="display:none;gap:6px"><input id="ip" value="10.200.200.1" style="width:115px"><input id="pwd" type="password" value="wirenboard" style="width:100px"></span>
 <select id="m" onchange="applyPreset()"><option value="thrust">Пресет: Лесенка тяги (20→80 Н)</option><option value="throttle">Пресет: Лесенка газа (20→100%)</option><option value="endurance">Пресет: Ресурс 40 Н</option><option value="custom">Своя программа теста</option></select>
@@ -114,6 +115,16 @@ cv.addEventListener("mousemove",e=>{
 cv.addEventListener("mouseleave",()=>{if(!isDrag){hoverIdx=-1;draw();}});
 function setChartMode(m){chartMode=m;document.getElementById("btn_t1").className="tab-btn"+(m==="time"?" act":"");document.getElementById("btn_t2").className="tab-btn"+(m==="curve"?" act":"");draw();}
 function togWb(){document.getElementById("wb_cfg").style.display=document.getElementById("src").value==="wb"?"inline-flex":"none";}
+function applyCat(){
+  let c=document.getElementById("cat").value, m=document.getElementById("m"), si=document.getElementById("steps_in"), hi=document.getElementById("hold_in"), mc=document.getElementById("maxc_in");
+  if(c==="noprop"){
+    m.value="throttle"; si.value="10, 20, 30, 40, 30, 20, 10"; hi.value="3"; mc.value="15";
+    document.getElementById("st").innerText="Режим БЕЗ ВИНТА: ПИД тяги отключён, безопасный прогон по % газа (лимит тока 15 А).";
+  } else {
+    m.value="thrust"; si.value="20, 40, 60, 80, 60, 40, 20"; hi.value="7"; mc.value="80";
+    document.getElementById("st").innerText="Режим С ВИНТОМ: активна эталонная ПИД-регуляция по тяге (Н).";
+  }
+}
 function applyPreset(){let m=document.getElementById("m").value,si=document.getElementById("steps_in"),hi=document.getElementById("hold_in");if(m==="thrust"){si.value="20, 40, 60, 80, 60, 40, 20";hi.value="2";}else if(m==="throttle"){si.value="20, 40, 60, 80, 100, 60, 20";hi.value="2";}else if(m==="endurance"){si.value="40";hi.value="10";}}
 function setTblMode(m){
   tblMode=m;
@@ -261,7 +272,7 @@ function applyFull(res,title){
 function go(){
   rawD={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};d=rawD;zStart=0;zEnd=1;setTbl([],[]);draw();
   let ws=new WebSocket("ws://"+location.host+"/ws");
-  ws.onopen=()=>ws.send(JSON.stringify({src:document.getElementById("src").value,mode:document.getElementById("m").value,ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,steps:document.getElementById("steps_in").value,hold:document.getElementById("hold_in").value,max_c:document.getElementById("maxc_in").value}));
+  ws.onopen=()=>ws.send(JSON.stringify({cat:document.getElementById("cat").value,src:document.getElementById("src").value,mode:document.getElementById("m").value,ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,steps:document.getElementById("steps_in").value,hold:document.getElementById("hold_in").value,max_c:document.getElementById("maxc_in").value}));
   ws.onmessage=e=>{
     let m=JSON.parse(e.data);if(m.log){document.getElementById("st").innerText=m.log;return;}
     if(m.done){let ttl=m.alarm?m.alarm:(m.stop?"АВАРИЙНЫЙ СТОП!":(m.name?"Загружен лог с WB8: "+m.name:"Тест завершён."));if(m.full)applyFull(m.full,ttl);else document.getElementById("st").innerText=ttl;return;}

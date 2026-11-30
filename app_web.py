@@ -4,7 +4,8 @@ from fastapi.responses import HTMLResponse, Response
 
 app = FastAPI(); stop_flag = False; wb_chan = None
 last_csv = {"name": "bench_log.csv", "txt": ""}
-os.makedirs("wb_logs", exist_ok=True)
+os.makedirs("wb_logs/with_prop", exist_ok=True)
+os.makedirs("wb_logs/no_prop", exist_ok=True)
 
 def parse_csv_data(txt, custom_steps=None):
     rows = list(csv.DictReader(io.StringIO(txt)))
@@ -124,7 +125,7 @@ async def ws_ep(ws: WebSocket):
     global stop_flag, wb_chan
     await ws.accept()
     cfg = json.loads(await ws.receive_text())
-    src, m = cfg.get("src","sim"), cfg.get("mode","thrust")
+    src, cat, m = cfg.get("src","sim"), cfg.get("cat","prop"), cfg.get("mode","thrust")
     raw_steps = [float(x.strip()) for x in cfg.get("steps","20,40,60,80,60,40,20").split(",") if x.strip()]
     plan = raw_steps if raw_steps else [20.0, 40.0, 60.0, 80.0]
     hold_sec = max(1.0, float(cfg.get("hold", 2.0)))
@@ -137,9 +138,16 @@ async def ws_ep(ws: WebSocket):
             if stop_flag: break
             for _ in range(ticks_per_step):
                 if stop_flag: break
-                t += 0.05; tn = tgt*0.8 if m=="throttle" else tgt
-                ct = max(0.0, ct+(tn-ct)*0.22+math.sin(t*11)*0.38)
-                tp = min(100.0, 10+(ct/80)*72); rpm = int(1400+(ct/80)*4700); cur = 3.2+((ct/80)**1.48)*38.0; vlt = 56.4-cur*0.045; tmp += cur*0.003-0.015
+                t += 0.05
+                if cat == "noprop":
+                    tn = tgt; ct = 0.0; tp = tgt
+                    rpm = int(180 + (tp / 100.0) * 6200 + math.cos(t * 9) * 20)
+                    cur = round(0.8 + (tp / 100.0) * 4.5, 2)
+                    vlt = 56.8 - cur * 0.03; tmp += cur * 0.001
+                else:
+                    tn = tgt*0.8 if m=="throttle" else tgt
+                    ct = max(0.0, ct+(tn-ct)*0.22+math.sin(t*11)*0.38)
+                    tp = min(100.0, 10+(ct/80)*72); rpm = int(1400+(ct/80)*4700); cur = 3.2+((ct/80)**1.48)*38.0; vlt = 56.4-cur*0.045; tmp += cur*0.003-0.015
                 if cur > max_curr:
                     stop_flag = True; alarm_msg = f"ОТСЕЧКА ПО ТОКУ! {cur:.1f} А > {max_curr:.1f} А"; break
                 ef = round((ct*101.97)/(vlt*cur) if cur>1 else 0, 2)
@@ -147,14 +155,14 @@ async def ws_ep(ws: WebSocket):
                 await ws.send_json({"s":f"[SIM] Шаг {i+1}/{len(plan)} ({tgt:g} {'%' if m=='throttle' else 'Н'})","t":round(t,2),"tg":round(tn,1),"th":round(ct,2),"cu":round(cur,2),"ga":round(tp,1),"rp":rpm,"vl":round(vlt,2),"tm":round(tmp,1),"ef":ef})
                 await asyncio.sleep(0.04)
         csv_txt = "Time_sec,Phase,Target_Thrust_N,Throttle_Pct,RPM,Voltage_V,Current_A,Thrust_N,Efficiency_g_W,Temp_C\n" + "\n".join(rows_buf)
-        last_csv["name"], last_csv["txt"] = f"sim_{m}.csv", csv_txt
+        last_csv["name"], last_csv["txt"] = f"sim_{cat}_{m}.csv", csv_txt
         parsed = parse_csv_data(csv_txt, plan)
         await ws.send_json({"done":1,"stop":stop_flag,"alarm":alarm_msg,"full":parsed})
     else:
         ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         try:
             steps_arg = ",".join(str(x) for x in plan)
-            mode_arg = "throttle" if m == "throttle" else "thrust"
+            mode_arg = "throttle" if (cat == "noprop" or m == "throttle") else "thrust"
             cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f bench_test.py 2>/dev/null; pkill -9 -f thrust_test.py 2>/dev/null; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.5; python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr}"
             await ws.send_json({"log":f"Подключаюсь к WB8 ({cfg['ip']})..."})
             ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
@@ -170,12 +178,14 @@ async def ws_ep(ws: WebSocket):
             files = [f for f in sftp.listdir_attr("/root/bench_logs") if f.filename.endswith(".csv")]
             if files:
                 latest = max(files, key=lambda x: x.st_mtime).filename
-                lp = os.path.join("wb_logs", latest)
+                sub_dir = "no_prop" if cat == "noprop" else "with_prop"
+                latest_tagged = f"{cat}_{latest}"
+                lp = os.path.join("wb_logs", sub_dir, latest_tagged)
                 sftp.get(f"/root/bench_logs/{latest}", lp)
                 raw_txt = open(lp, encoding="utf-8", errors="ignore").read()
-                last_csv["name"], last_csv["txt"] = latest, raw_txt
+                last_csv["name"], last_csv["txt"] = latest_tagged, raw_txt
                 parsed = parse_csv_data(raw_txt, plan)
-                await ws.send_json({"done":1,"stop":stop_flag,"full":parsed,"name":latest})
+                await ws.send_json({"done":1,"stop":stop_flag,"full":parsed,"name":latest_tagged})
             else:
                 await ws.send_json({"done":1,"stop":stop_flag,"log":"CSV не найден в /root/bench_logs"})
             sftp.close()
