@@ -28,27 +28,41 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 <div class="st" id="st">Готов к работе. Загрузи лог с WB8 или запусти тест.</div>
 <div class="insights"><div class="ins-card">Оптимум КПД (точка)<b id="ins_best" style="color:#34d399">—</b></div><div class="ins-card">Пиковая мощность<b id="ins_w" style="color:#f87171">—</b></div><div class="ins-card">Просадка батареи 14S<b id="ins_v" style="color:#fbbf24">—</b></div><div class="ins-card">Длительность / Точки<b id="ins_t" style="color:#38bdf8">—</b></div></div>
 <div class="kpis"><div class="card"><div class="lbl">ПИК ТЯГИ</div><div class="val" id="k1" style="color:#38bdf8">0.0 Н</div></div><div class="card"><div class="lbl">МАКС ГАЗ</div><div class="val" id="k6" style="color:#fb923c">0.0 %</div></div><div class="card"><div class="lbl">ПИК ТОКА</div><div class="val" id="k2" style="color:#f87171">0.0 А</div></div><div class="card"><div class="lbl">МАКС RPM</div><div class="val" id="k3" style="color:#a78bfa">0 RPM</div></div><div class="card"><div class="lbl">ЛУЧШИЙ КПД</div><div class="val" id="k4" style="color:#34d399">0.00 г/Вт</div></div><div class="card"><div class="lbl">ТЕМП ESC</div><div class="val" id="k5" style="color:#fbbf24">0.0 °C</div></div></div>
-<div class="chart-hdr"><strong style="font-size:13px;color:#94a3b8">ТЕЛЕМЕТРИЯ СТЕНДА</strong><div class="grp"><button id="btn_t1" class="tab-btn act" onclick="setChartMode('time')">График во времени</button><button id="btn_t2" class="tab-btn" onclick="setChartMode('curve')">Характеристика винта (Тяга и КПД от Газа %)</button></div></div>
+<div class="chart-hdr"><strong style="font-size:13px;color:#94a3b8">ТЕЛЕМЕТРИЯ СТЕНДА</strong><div class="grp"><button id="btn_t1" class="tab-btn act" onclick="setChartMode('time')">График во времени</button><button id="btn_t2" class="tab-btn" onclick="setChartMode('curve')">Сравнение ступеней (Столбцы)</button></div></div>
 <div id="box"><canvas id="cv"></canvas></div>
 <table><thead><tr><th>Ступень</th><th>Средняя тяга</th><th>Средний газ</th><th>Обороты (RPM)</th><th>Ток Холла (А)</th><th>Напряжение (В)</th><th>Тяга / Ток</th><th>КПД (г/Вт)</th></tr></thead><tbody id="tb"></tbody></table><script>
 const box=document.getElementById("box"),cv=document.getElementById("cv"),ctx=cv.getContext("2d");
-let d={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]}, hoverIdx=-1, chartMode="time";
+let d={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]}, lastSteps=[], hoverIdx=-1, chartMode="time";
 cv.addEventListener("mousemove",e=>{if(d.t.length<2)return;let r=cv.getBoundingClientRect(),x=e.clientX-r.left,pw=box.clientWidth-92;hoverIdx=Math.max(0,Math.min(d.t.length-1,Math.round((x-46)/pw*(d.t.length-1))));draw();});
 cv.addEventListener("mouseleave",()=>{hoverIdx=-1;draw();});
 function setChartMode(m){chartMode=m;document.getElementById("btn_t1").className="tab-btn"+(m==="time"?" act":"");document.getElementById("btn_t2").className="tab-btn"+(m==="curve"?" act":"");draw();}
 function togWb(){document.getElementById("wb_cfg").style.display=document.getElementById("src").value==="wb"?"inline-flex":"none";}
 function applyPreset(){let m=document.getElementById("m").value,si=document.getElementById("steps_in"),hi=document.getElementById("hold_in");if(m==="thrust"){si.value="20, 40, 60, 80, 60, 40, 20";hi.value="2";}else if(m==="throttle"){si.value="20, 40, 60, 80, 100, 60, 20";hi.value="2";}else if(m==="endurance"){si.value="40";hi.value="10";}}
-function setTbl(rows){document.getElementById("tb").innerHTML=(rows||[]).length?rows.map(r=>`<tr><td><b>${r.st}</b></td><td style="color:#38bdf8"><b>${r.th} Н</b></td><td style="color:#fb923c">${r.thr}%</td><td>${r.rpm}</td><td style="color:#f87171">${r.cu} А</td><td>${r.vl} В</td><td>${r.na} Н/А</td><td style="color:#34d399"><b>${r.ef} г/Вт</b></td></tr>`).join(""):"<tr><td colspan=8 style='text-align:center;color:#64748b'>Нет установившихся ступеней</td></tr>";}
+function setTbl(rows){lastSteps=rows||[];document.getElementById("tb").innerHTML=(rows||[]).length?rows.map(r=>`<tr><td><b>${r.st}</b></td><td style="color:#38bdf8"><b>${r.th} Н</b></td><td style="color:#fb923c">${r.thr}%</td><td>${r.rpm}</td><td style="color:#f87171">${r.cu} А</td><td>${r.vl} В</td><td>${r.na} Н/А</td><td style="color:#34d399"><b>${r.ef} г/Вт</b></td></tr>`).join(""):"<tr><td colspan=8 style='text-align:center;color:#64748b'>Нет установившихся ступеней</td></tr>";}
 function draw(){
   const w=box.clientWidth,h=box.clientHeight;cv.width=w;cv.height=h;ctx.clearRect(0,0,w,h);
   const pl=46,pr=46,pt=28,pb=24,pw=w-pl-pr,ph=h-pt-pb;
   if(chartMode==="curve"){
-    let maxTh=Math.ceil(Math.max(10,...d.th)/10)*10,maxEf=Math.ceil(Math.max(4,...d.ef));
+    if(!lastSteps.length){ctx.fillStyle="#64748b";ctx.font="14px sans-serif";ctx.fillText("Нет данных по ступеням для построения столбцов",pl,pt+40);return;}
+    let maxV=Math.ceil(Math.max(10,...lastSteps.map(r=>Math.max(r.th,r.cu,r.ef)))/10)*10;
     ctx.strokeStyle="#1e293b";ctx.lineWidth=1;ctx.font="11px sans-serif";
-    for(let i=0;i<=4;i++){let y=pt+ph/4*i;ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(w-pr,y);ctx.stroke();ctx.fillStyle="#64748b";ctx.fillText(String(Math.round(maxTh-i*(maxTh/4))),8,y+4);ctx.fillText((maxEf-i*(maxEf/4)).toFixed(1),w-36,y+4);}
-    ctx.fillStyle="#38bdf8";ctx.fillText("Тяга Н",8,15);ctx.fillStyle="#34d399";ctx.fillText("г/Вт",w-36,15);ctx.fillStyle="#cbd5e1";ctx.fillText("• Точки: Тяга (голубой) и КПД (зелёный) от % Газа",pl+20,15);
-    for(let i=0;i<d.t.length;i++){let gx=pl+(Math.min(100,Math.max(0,d.ga.at(i)))/100)*pw,y1=pt+ph-Math.min(1,Math.max(0,d.th.at(i))/maxTh)*ph;ctx.fillStyle="rgba(56,189,248,0.75)";ctx.beginPath();ctx.arc(gx,y1,3,0,Math.PI*2);ctx.fill();if(d.ef.at(i)>0){let y2=pt+ph-Math.min(1,Math.max(0,d.ef.at(i))/maxEf)*ph;ctx.fillStyle="rgba(52,211,153,0.75)";ctx.beginPath();ctx.arc(gx,y2,3,0,Math.PI*2);ctx.fill();}}
-    ctx.fillStyle="#94a3b8";ctx.fillText("0% газа",pl,h-6);ctx.fillText("100% газа",w-pr-45,h-6);return;
+    for(let i=0;i<=4;i++){let y=pt+ph/4*i;ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(w-pr,y);ctx.stroke();ctx.fillStyle="#64748b";ctx.fillText(String(Math.round(maxV-i*(maxV/4))),8,y+4);}
+    const leg=[["Тяга (Н)","#38bdf8"],["Ток (А)","#f87171"],["КПД (г/Вт)","#34d399"]];
+    let lx=pl;for(let it of leg){ctx.fillStyle=it.at(1);ctx.fillRect(lx,10,12,3);ctx.fillStyle="#cbd5e1";ctx.fillText(it.at(0),lx+16,15);lx+=115;}
+    let grpW=pw/lastSteps.length, bw=Math.min(34, grpW*0.24);
+    lastSteps.forEach((r,idx)=>{
+      let cx=pl+grpW*(idx+0.5);
+      let bars=[{v:r.th,c:"#38bdf8",u:"Н"},{v:r.cu,c:"#f87171",u:"А"},{v:r.ef,c:"#34d399",u:""}];
+      bars.forEach((b,bi)=>{
+        let bx=cx+(bi-1)*(bw+4)-bw/2, bh=Math.min(1,Math.max(0,b.v)/maxV)*ph, by=pt+ph-bh;
+        ctx.fillStyle=b.c;ctx.beginPath();ctx.roundRect(bx,by,bw,bh,4);ctx.fill();
+        ctx.fillStyle="#f8fafc";ctx.font="bold 11px sans-serif";ctx.textAlign="center";
+        ctx.fillText(String(b.v),bx+bw/2,by-5);
+      });
+      ctx.fillStyle="#94a3b8";ctx.font="bold 12px sans-serif";ctx.textAlign="center";
+      ctx.fillText(r.st,cx,h-6);
+    });
+    ctx.textAlign="left";return;
   }
   let maxL=Math.ceil(Math.max(10,...d.tg,...d.th,...d.cu,...(d.ga||[]))/10)*10,maxR=Math.ceil(Math.max(4,...d.ef));
   ctx.strokeStyle="#1e293b";ctx.lineWidth=1;ctx.font="11px sans-serif";
