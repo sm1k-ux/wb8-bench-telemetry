@@ -117,18 +117,23 @@ async def st():
 @app.post("/scan_esc")
 async def scan_esc(cfg: dict):
     ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 -c \"import base64; exec(base64.b64decode('aW1wb3J0IHRpbWUsIHNlcmlhbCwgZHJvbmVjYW4KcyA9IHNlcmlhbC5TZXJpYWwoIi9kZXYvdHR5QUNNMCIsIDEwMDAwMDAsIHRpbWVvdXQ9MC4xKQpzLndyaXRlKGIiXHJcckNcciIpOyB0aW1lLnNsZWVwKDAuMSk7IHMuY2xvc2UoKQpuID0gZHJvbmVjYW4ubWFrZV9ub2RlKCIvZGV2L3R0eUFDTTAiLCBub2RlX2lkPTEyNiwgYml0cmF0ZT0xMDAwMDAwLCBiYXVkcmF0ZT0xMDAwMDAwKQpkcm9uZWNhbi5sb2FkX2RzZGwoKQpmb3VuZCA9IHt9Cm4uYWRkX2hhbmRsZXIoZHJvbmVjYW4udWF2Y2FuLmVxdWlwbWVudC5lc2MuU3RhdHVzLCBsYW1iZGEgZTogZm91bmQudXBkYXRlKHtlLm1lc3NhZ2UuZXNjX2luZGV4OiByb3VuZChlLm1lc3NhZ2Uudm9sdGFnZSwgMSl9KSkKdDAgPSB0aW1lLnRpbWUoKQp3aGlsZSB0aW1lLnRpbWUoKSAtIHQwIDwgMi4wOgogICAgdHJ5OiBuLnNwaW4oMC4wNSkKICAgIGV4Y2VwdCBFeGNlcHRpb246IHBhc3MKbi5jbG9zZSgpCnByaW50KCJGT1VORDoiICsgIiwiLmpvaW4oZiJ7a306e3Z9ViIgZm9yIGssIHYgaW4gc29ydGVkKGZvdW5kLml0ZW1zKCkpKSkK'))\""
+    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 /root/scan_esc.py"
     try:
         ssh.connect(cfg.get("ip","10.200.200.1"), username="root", password=cfg.get("pwd","wirenboard"), timeout=5)
-        _, stdout, _ = ssh.exec_command(cmd)
+        _, stdout, stderr = ssh.exec_command(cmd)
         out = stdout.read().decode("utf-8", errors="ignore")
+        err = stderr.read().decode("utf-8", errors="ignore").strip()
         ssh.close()
         for line in out.splitlines():
             if line.startswith("FOUND:"):
                 raw = line.replace("FOUND:", "").strip()
-                items = [{"idx": int(x.split(":")), "v": x.split(":")} for x in raw.split(",") if ":" in x]
+                items = []
+                for part in raw.split(","):
+                    bits = part.split(":")
+                    if len(bits) == 3:
+                        items.append({"idx": int(bits[0]), "node": bits[1], "v": bits[2]})
                 return {"ok": True, "escs": items}
-        return {"ok": True, "escs": []}
+        return {"ok": False, "err": err or out or "Пустой ответ от scan_esc.py"}
     except Exception as ex:
         return {"ok": False, "err": str(ex)}
 
