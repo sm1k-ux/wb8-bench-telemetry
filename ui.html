@@ -21,7 +21,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 <div class="top"><div class="grp"><strong style="font-size:17px">WB стенд</strong>
 <select id="mtype" onchange="applyMType()" style="border-color:#34d399;color:#34d399"><option value="cruise">Маршевый мотор</option><option value="lift" selected>Взлётный мотор</option></select>
 <select id="cat" onchange="applyCat()" style="border-color:#38bdf8;color:#38bdf8"><option value="prop">С винтом (ПИД тяги)</option><option value="noprop">Без винта (Холостой ход %)</option></select>
-<select id="src" onchange="togWb()"><option value="sim">Симуляция (Дома)</option><option value="wb">Реальный WB8 (SSH)</option></select>
+<select id="src" onchange="togWb()"><option value="wb">Реальный WB8 (SSH)</option></select>
 <span id="wb_cfg" style="display:none;gap:6px;align-items:center">
   <input id="ip" value="10.200.200.1" style="width:110px">
   <input id="pwd" type="password" value="wirenboard" style="width:90px">
@@ -124,7 +124,7 @@ cv.addEventListener("mousemove",e=>{
 });
 cv.addEventListener("mouseleave",()=>{if(!isDrag){hoverIdx=-1;draw();}});
 function setChartMode(m){chartMode=m;document.getElementById("btn_t1").className="tab-btn"+(m==="time"?" act":"");document.getElementById("btn_t2").className="tab-btn"+(m==="curve"?" act":"");draw();}
-function togWb(){document.getElementById("wb_cfg").style.display=document.getElementById("src").value==="wb"?"inline-flex":"none";}
+function togWb(){document.getElementById("wb_cfg").style.display=true?"inline-flex":"none";}
 async function scanEsc(){
   document.getElementById("st").innerText="Сканирую шину DroneCAN на WB8 (2 сек)...";
   let res=await(await fetch("/scan_esc",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value})})).json();
