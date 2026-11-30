@@ -51,7 +51,8 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 </div><script>
 const box=document.getElementById("box"),cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 let rawD={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]}, d={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};
-let lastSteps=[], lastRaw=[], tblMode="raw", hoverIdx=-1, chartMode="time", hiRes=true, zStart=0, zEnd=1;
+let lastSteps=[], lastRaw=[], tblMode="raw", hoverIdx=-1, chartMode="time", hiRes=true, zStart=0, zEnd=1, isDrag=false, dragX=0, dS=0, dE=1;
+cv.style.cursor="grab";
 
 function buildSeries(){
   if(!hiRes || rawD.t.length<2){ d=rawD; return; }
@@ -87,16 +88,30 @@ cv.addEventListener("wheel",e=>{
   draw();
 },{passive:false});
 cv.addEventListener("dblclick",()=>{zStart=0;zEnd=1;draw();});
+cv.addEventListener("mousedown",e=>{
+  if(e.button!==0 || d.t.length<2)return;
+  isDrag=true; dragX=e.clientX; dS=zStart; dE=zEnd; cv.style.cursor="grabbing";
+});
+window.addEventListener("mouseup",()=>{if(isDrag){isDrag=false; cv.style.cursor="grab";}});
 cv.addEventListener("mousemove",e=>{
   if(d.t.length<2)return;
-  let r=cv.getBoundingClientRect(),x=e.clientX-r.left,pw=box.clientWidth-104;
+  let r=cv.getBoundingClientRect(), pw=box.clientWidth-104;
+  if(isDrag){
+    let dx=e.clientX-dragX, span=dE-dS, shift=(dx/pw)*span;
+    let ns=dS-shift, ne=dE-shift;
+    if(ns<0){ne-=ns; ns=0;}
+    if(ne>1){ns-=(ne-1); ne=1;}
+    zStart=Math.max(0,ns); zEnd=Math.min(1,ne);
+    draw(); return;
+  }
+  let x=e.clientX-r.left;
   let fMin=d.t.at(0), fMax=Math.max(fMin+0.1, d.t.at(-1)); let tMin=fMin+(fMax-fMin)*zStart, tMax=fMin+(fMax-fMin)*zEnd;
   let targetT=tMin+Math.max(0,Math.min(1,(x-52)/pw))*(tMax-tMin);
   let bestI=0, bestD=1e9;
   for(let i=0;i<d.t.length;i++){let diff=Math.abs(d.t.at(i)-targetT);if(diff<bestD){bestD=diff;bestI=i;}}
   hoverIdx=bestI;draw();
 });
-cv.addEventListener("mouseleave",()=>{hoverIdx=-1;draw();});
+cv.addEventListener("mouseleave",()=>{if(!isDrag){hoverIdx=-1;draw();}});
 function setChartMode(m){chartMode=m;document.getElementById("btn_t1").className="tab-btn"+(m==="time"?" act":"");document.getElementById("btn_t2").className="tab-btn"+(m==="curve"?" act":"");draw();}
 function togWb(){document.getElementById("wb_cfg").style.display=document.getElementById("src").value==="wb"?"inline-flex":"none";}
 function applyPreset(){let m=document.getElementById("m").value,si=document.getElementById("steps_in"),hi=document.getElementById("hold_in");if(m==="thrust"){si.value="20, 40, 60, 80, 60, 40, 20";hi.value="2";}else if(m==="throttle"){si.value="20, 40, 60, 80, 100, 60, 20";hi.value="2";}else if(m==="endurance"){si.value="40";hi.value="10";}}
@@ -192,6 +207,7 @@ function draw(){
     let lx=pl+230;ctx.font="11px sans-serif";
     for(let ln of p.lines){ctx.fillStyle=ln.c;ctx.fillRect(lx,p.y0-12,12,3);ctx.fillStyle="#cbd5e1";ctx.fillText(ln.name,lx+16,p.y0-7);lx+=115;}
     if(n>=2){
+      ctx.save();ctx.beginPath();ctx.rect(pl,p.y0-2,pw,p.hh+4);ctx.clip();
       for(let ln of p.lines){
         if(!ln.arr||ln.arr.length<2)continue;
         ctx.strokeStyle=ln.c;ctx.lineWidth=ln.lw;ctx.lineJoin="round";ctx.beginPath();
@@ -209,6 +225,7 @@ function draw(){
           }
         }
       }
+      ctx.restore();
     }
   }
 
