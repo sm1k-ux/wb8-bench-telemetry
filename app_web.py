@@ -153,8 +153,9 @@ async def ws_ep(ws: WebSocket):
     else:
         ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         try:
-            script_name = "/root/thrust_test.py" if m == "thrust" else "/root/prop_test.py"
-            cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f bench_test.py 2>/dev/null; pkill -9 -f thrust_test.py 2>/dev/null; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.5; python3 -u {script_name}"
+            steps_arg = ",".join(str(x) for x in plan)
+            mode_arg = "throttle" if m == "throttle" else "thrust"
+            cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f bench_test.py 2>/dev/null; pkill -9 -f thrust_test.py 2>/dev/null; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.5; python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr}"
             await ws.send_json({"log":f"Подключаюсь к WB8 ({cfg['ip']})..."})
             ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
             chan = ssh.get_transport().open_session(); chan.get_pty()
