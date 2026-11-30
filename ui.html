@@ -24,7 +24,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 <span id="wb_cfg" style="display:none;gap:6px;align-items:center">
   <input id="ip" value="10.200.200.1" style="width:110px">
   <input id="pwd" type="password" value="wirenboard" style="width:90px">
-  <select id="esc_idx" title="ID регулятора ESC"><option value="7">ESC ID: 7</option><option value="4">ESC ID: 4</option><option value="8">ESC ID: 8</option></select>
+  <select id="esc_idx" title="ID регулятора ESC"><option value="5">ESC ID: 5 (Node 6)</option><option value="7">ESC ID: 7</option><option value="4">ESC ID: 4</option><option value="8">ESC ID: 8</option></select>
   <button style="background:#0284c7;border:none" onclick="scanEsc()">🔍 Найти моторы</button>
 </span>
 <select id="motor_sel" title="Модель мотора" style="border-color:#a78bfa;color:#e2e8f0">
@@ -138,7 +138,7 @@ async function scanEsc(){
 function applyCat(){
   let c=document.getElementById("cat").value, m=document.getElementById("m"), si=document.getElementById("steps_in"), hi=document.getElementById("hold_in"), mc=document.getElementById("maxc_in");
   if(c==="noprop"){
-    m.value="throttle"; si.value="10, 20, 30, 40, 30, 20, 10"; hi.value="3"; mc.value="15";
+    m.value="throttle"; si.value="15, 25, 35, 45, 35, 25, 15"; hi.value="3"; mc.value="15";
     document.getElementById("steps_lbl").innerText="Ступени газа (%):";document.getElementById("st").innerText="Режим БЕЗ ВИНТА: уставка строго в % газа (лимит тока 15 А).";
   } else {
     m.value="thrust"; si.value="20, 40, 60, 80, 60, 40, 20"; hi.value="7"; mc.value="80";
