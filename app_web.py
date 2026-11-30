@@ -270,7 +270,7 @@ async def ws_ep(ws: WebSocket):
     src, cat, m, mtype = cfg.get("src","sim"), cfg.get("cat","prop"), cfg.get("mode","thrust"), cfg.get("mtype","cruise")
     esc_idx = int(cfg.get("esc_idx", 7))
     motor_name = cfg.get("motor", "8017_KV120").replace(" ", "_")
-    raw_steps = [float(x.strip()) for x in cfg.get("steps","20,40,60,80,60,40,20").split(",") if x.strip()]
+    raw_steps = [9999.0 if x.strip().upper()=="MAX" else float(x.strip()) for x in cfg.get("steps","20,40,60,80,60,40,20").split(",") if x.strip()]
     plan = raw_steps if raw_steps else [20.0, 40.0, 60.0, 80.0]
     hold_sec = max(1.0, float(cfg.get("hold", 2.0)))
     max_curr = float(cfg.get("max_c", 50.0))
