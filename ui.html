@@ -54,13 +54,17 @@ function draw(){
   const w=box.clientWidth,h=box.clientHeight;cv.width=w;cv.height=h;ctx.clearRect(0,0,w,h);
   const pl=46,pr=46,pt=28,pb=24,pw=w-pl-pr,ph=h-pt-pb;
   ctx.strokeStyle="#1e293b";ctx.lineWidth=1;ctx.font="11px sans-serif";
-  for(let i=0;i<=4;i++){let y=pt+ph/4*i;ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(w-pr,y);ctx.stroke();ctx.fillStyle="#64748b";ctx.fillText(String(100-i*25),8,y+4);ctx.fillText((8-i*2).toFixed(1),w-36,y+4);}
-  ctx.fillStyle="#38bdf8";ctx.fillText("Н / А",8,15);ctx.fillStyle="#34d399";ctx.fillText("г/Вт",w-36,15);
+  let maxL = Math.max(10, ...d.tg, ...d.th, ...d.cu);
+  maxL = Math.ceil(maxL / 10) * 10;
+  let maxR = Math.max(4, ...d.ef);
+  maxR = Math.ceil(maxR);
+  for(let i=0;i<=4;i++){let y=pt+ph/4*i;ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(w-pr,y);ctx.stroke();ctx.fillStyle="#64748b";ctx.fillText(String(Math.round(maxL-i*(maxL/4))),8,y+4);ctx.fillText((maxR-i*(maxR/4)).toFixed(1),w-36,y+4);}
+  ctx.fillStyle="#38bdf8";ctx.fillText("Н / А / %",8,15);ctx.fillStyle="#34d399";ctx.fillText("г/Вт",w-36,15);
   const leg=[["Уставка","#64748b"],["Тяга (Н)","#38bdf8"],["Ток (А)","#f87171"],["КПД (г/Вт)","#34d399"]];
-  let lx=pl+15;for(let it of leg){ctx.fillStyle=it.at(1);ctx.fillRect(lx,10,12,3);ctx.fillStyle="#cbd5e1";ctx.fillText(it.at(0),lx+16,15);lx+=110;}
+  let lx=pl+25;for(let it of leg){ctx.fillStyle=it.at(1);ctx.fillRect(lx,10,12,3);ctx.fillStyle="#cbd5e1";ctx.fillText(it.at(0),lx+16,15);lx+=110;}
   let n=d.t.length;if(n<2)return;
-  function pln(a,mx,c){ctx.strokeStyle=c;ctx.lineWidth=2.5;ctx.beginPath();for(let i=0;i<n;i++){let x=pl+i/(n-1)*pw,y=pt+ph-Math.min(1,a.at(i)/mx)*ph;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
-  pln(d.tg,100,"#64748b");pln(d.th,100,"#38bdf8");pln(d.cu,100,"#f87171");pln(d.ef,8,"#34d399");
+  function pln(a,mx,c){ctx.strokeStyle=c;ctx.lineWidth=2.5;ctx.beginPath();for(let i=0;i<n;i++){let v=Math.max(0,a.at(i));let x=pl+i/(n-1)*pw,y=pt+ph-Math.min(1,v/mx)*ph;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
+  pln(d.tg,maxL,"#64748b");pln(d.th,maxL,"#38bdf8");pln(d.cu,maxL,"#f87171");pln(d.ef,maxR,"#34d399");
   ctx.fillStyle="#94a3b8";ctx.fillText("0.0 с",pl,h-6);ctx.fillText(d.t.at(-1)+" с",w-pr-35,h-6);
 }
 window.onresize=draw;draw();
