@@ -306,7 +306,7 @@ async def ws_ep(ws: WebSocket):
         ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         try:
             steps_arg = ",".join(str(x) for x in plan)
-            mode_arg = "pid_debug" if cat == "pid_debug" else ("throttle" if (cat == "noprop" or m == "throttle") else "thrust")
+            mode_arg = "pid_debug" if (cat == "pid_debug" and float(cfg.get("max_g", -1)) < 0) else ("throttle" if (cat == "noprop" or m == "throttle") else "thrust")
             runner_sh = "#!/bin/sh\nsystemctl stop dronecan-bridge.service\npkill -9 -f '[b]ench_test.py' 2>/dev/null\npkill -9 -f '[t]hrust_test.py' 2>/dev/null\npkill -9 -f '[p]rop_test.py' 2>/dev/null\nsleep 0.8\nexport PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages\nexec /usr/bin/python3 -u /root/prop_test.py \"$@\"\n"
             await ws.send_json({"log": f"Подключаюсь к WB8 ({cfg['ip']})..."})
             active_wb["ip"], active_wb["pwd"] = cfg["ip"], cfg["pwd"]

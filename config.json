@@ -18,7 +18,7 @@
       "id": "p_prop_dbg_10n",
       "name": "Отладка с винтом: 10 Н (макс 35%, 30с)",
       "mtype": "lift",
-      "cat": "prop",
+      "cat": "pid_debug",
       "steps": "10",
       "hold": 30,
       "max_c": 35,
