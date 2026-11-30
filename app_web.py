@@ -192,27 +192,23 @@ async def up_csv(file: UploadFile = File(...)):
 async def ws_manual(ws: WebSocket):
     await ws.accept()
     ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    sftp = None
-    proc_task = None
     running = False
 
     async def run_wb_loop(cfg):
-        nonlocal sftp, running
+        nonlocal running
         try:
             active_wb["ip"], active_wb["pwd"] = cfg["ip"], cfg["pwd"]
             ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
-            sftp = ssh.open_sftp()
-            with sftp.open("/tmp/wb_manual_cmd.txt", "w") as f:
-                f.write("off|0\n")
+            ssh.exec_command("printf 'off|0\n' > /tmp/wb_manual_cmd.txt")
             tn = cfg.get("tune", {})
             mtype = cfg.get("mtype", "lift")
             esc_idx = int(cfg.get("esc_idx", 5))
             max_curr = float(cfg.get("max_c", 80))
             extra = f"--kp-up {tn.get('kp_up',-1)} --kp-dn {tn.get('kp_dn',-1)} --ki-up {tn.get('ki_up',-1)} --ki-dn {tn.get('ki_dn',-1)} --gas-min {tn.get('gas_min',-1)} --slew {tn.get('slew',-1)} --max-temp {tn.get('max_temp',85)} --min-volt {tn.get('min_volt',42)}"
             cmd = f"/root/run_bench.sh --profile {mtype} --mode manual --steps 0 --hold 3600 --max-curr {max_curr} --esc-idx {esc_idx} {extra}"
-            _, stdout, stderr = ssh.exec_command(cmd)
+            _, stdout, _ = ssh.exec_command(cmd)
             chan = stdout.channel
-            await ws.send_json({"log": "Ручной пульт WB8 подключён и заармирован."})
+            await ws.send_json({"log": "Ручной пульт WB8 подключён и заармирован (4 сек пауза перед стартом)."})
             while running and not chan.exit_status_ready():
                 if chan.recv_ready():
                     ls = (await asyncio.to_thread(stdout.readline)).strip()
@@ -225,13 +221,11 @@ async def ws_manual(ws: WebSocket):
                         await ws.send_json({"log": ls})
                 await asyncio.sleep(0.02)
         except Exception as ex:
-            try: await ws.send_json({"log": f"Ручной режим: {ex}", "stopped": 1})
+            try: await ws.send_json({"log": f"Ручной режим завершён: {ex}", "stopped": 1})
             except Exception: pass
         finally:
             running = False
-            try:
-                if sftp: sftp.close()
-                ssh.close()
+            try: ssh.close()
             except Exception: pass
 
     try:
@@ -240,10 +234,13 @@ async def ws_manual(ws: WebSocket):
             act = msg.get("act")
             if act == "connect" and not running:
                 running = True
-                proc_task = asyncio.create_task(run_wb_loop(msg))
-            elif act == "cmd" and sftp:
-                with sftp.open("/tmp/wb_manual_cmd.txt", "w") as f:
-                    f.write(f"{msg.get('kind','off')}|{msg.get('val',0)}\n")
+                asyncio.create_task(run_wb_loop(msg))
+            elif act == "cmd" and running:
+                try:
+                    k, v = msg.get("kind", "off"), float(msg.get("val", 0))
+                    ssh.exec_command(f"printf '{k}|{v}\n' > /tmp/wb_manual_cmd.txt")
+                except Exception:
+                    pass
             elif act == "disconnect":
                 running = False
                 def kill_man():
@@ -255,7 +252,7 @@ async def ws_manual(ws: WebSocket):
                     except Exception: pass
                 threading.Thread(target=kill_man, daemon=True).start()
                 await ws.send_json({"log": "Ручной пульт отключён, мотор остановлен.", "stopped": 1})
-    except WebSocketDisconnect:
+    except Exception:
         running = False
         try:
             c = paramiko.SSHClient(); c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
