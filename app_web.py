@@ -6,6 +6,8 @@ app = FastAPI(); stop_flag = False; wb_chan = None
 last_csv = {"name": "bench_log.csv", "txt": ""}
 os.makedirs("wb_logs/with_prop", exist_ok=True)
 os.makedirs("wb_logs/no_prop", exist_ok=True)
+os.makedirs("wb_logs/cruise", exist_ok=True)
+os.makedirs("wb_logs/lift", exist_ok=True)
 
 def parse_csv_data(txt, custom_steps=None):
     rows = list(csv.DictReader(io.StringIO(txt)))
@@ -153,7 +155,7 @@ async def ws_ep(ws: WebSocket):
     await ws.accept()
     cfg = json.loads(await ws.receive_text())
     print(">>> WS START CFG:", cfg, flush=True)
-    src, cat, m = cfg.get("src","sim"), cfg.get("cat","prop"), cfg.get("mode","thrust")
+    src, cat, m, mtype = cfg.get("src","sim"), cfg.get("cat","prop"), cfg.get("mode","thrust"), cfg.get("mtype","cruise")
     esc_idx = int(cfg.get("esc_idx", 7))
     motor_name = cfg.get("motor", "8017_KV120").replace(" ", "_")
     raw_steps = [float(x.strip()) for x in cfg.get("steps","20,40,60,80,60,40,20").split(",") if x.strip()]
@@ -185,7 +187,7 @@ async def ws_ep(ws: WebSocket):
                 await ws.send_json({"s":f"[SIM] Шаг {i+1}/{len(plan)} ({tgt:g} {'%' if m=='throttle' else 'Н'})","t":round(t,2),"tg":round(tn,1),"th":round(ct,2),"cu":round(cur,2),"ga":round(tp,1),"rp":rpm,"vl":round(vlt,2),"tm":round(tmp,1),"ef":ef})
                 await asyncio.sleep(0.04)
         csv_txt = "Time_sec,Phase,Target_Thrust_N,Throttle_Pct,RPM,Voltage_V,Current_A,Thrust_N,Efficiency_g_W,Temp_C\n" + "\n".join(rows_buf)
-        last_csv["name"], last_csv["txt"] = f"sim_{cat}_{motor_name}_idx{esc_idx}.csv", csv_txt
+        last_csv["name"], last_csv["txt"] = f"sim_{mtype}_{cat}_{motor_name}_idx{esc_idx}.csv", csv_txt
         parsed = parse_csv_data(csv_txt, plan)
         await ws.send_json({"done":1,"stop":stop_flag,"alarm":alarm_msg,"full":parsed})
     else:
@@ -230,9 +232,9 @@ async def ws_ep(ws: WebSocket):
             files = [f for f in sftp.listdir_attr("/root/bench_logs") if f.filename.endswith(".csv")]
             if files:
                 latest = max(files, key=lambda x: x.st_mtime).filename
-                sub_dir = "no_prop" if cat == "noprop" else "with_prop"
-                latest_tagged = f"{cat}_{motor_name}_idx{esc_idx}_{latest}"
-                lp = os.path.join("wb_logs", sub_dir, latest_tagged)
+                sub_dir = f"{mtype}/{cat}"
+                latest_tagged = f"{mtype}_{cat}_{motor_name}_idx{esc_idx}_{latest}"
+                lp = os.makedirs(os.path.join("wb_logs", sub_dir), exist_ok=True); lp = os.path.join("wb_logs", sub_dir, latest_tagged)
                 sftp.get(f"/root/bench_logs/{latest}", lp)
                 raw_txt = open(lp, encoding="utf-8", errors="ignore").read()
                 last_csv["name"], last_csv["txt"] = latest_tagged, raw_txt
