@@ -213,8 +213,16 @@ async def ws_ep(ws: WebSocket):
             while True:
                 if chan.recv_ready():
                     line = await asyncio.to_thread(stdout.readline)
-                    if line.strip():
-                        await ws.send_json({"log": line.strip()})
+                    ls = line.strip()
+                    if ls.startswith("LIVE|"):
+                        p = ls.split("|")
+                        if len(p) >= 10:
+                            try:
+                                await ws.send_json({"s":"[WB8 LIVE]","t":float(p),"tg":float(p),"th":float(p),"cu":float(p),"ga":float(p),"rp":int(float(p)),"vl":float(p),"tm":float(p),"ef":float(p)})
+                            except Exception: pass
+                    elif ls:
+                        try: await ws.send_json({"log": ls})
+                        except Exception: pass
                     continue
                 if chan.recv_stderr_ready():
                     eline = await asyncio.to_thread(stderr.readline)
