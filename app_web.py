@@ -117,7 +117,7 @@ async def st():
 @app.post("/scan_esc")
 async def scan_esc(cfg: dict):
     ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.3; python3 -c \"import base64; exec(base64.b64decode('aW1wb3J0IHRpbWUsIHNlcmlhbCwgZHJvbmVjYW4KcyA9IHNlcmlhbC5TZXJpYWwoIi9kZXYvdHR5QUNNMCIsIDEwMDAwMDAsIHRpbWVvdXQ9MC4xKQpzLndyaXRlKGIiXHJcckNcciIpOyB0aW1lLnNsZWVwKDAuMSk7IHMuY2xvc2UoKQpuID0gZHJvbmVjYW4ubWFrZV9ub2RlKCIvZGV2L3R0eUFDTTAiLCBub2RlX2lkPTEyNiwgYml0cmF0ZT0xMDAwMDAwLCBiYXVkcmF0ZT0xMDAwMDAwKQpkcm9uZWNhbi5sb2FkX2RzZGwoKQpmb3VuZCA9IHt9Cm4uYWRkX2hhbmRsZXIoZHJvbmVjYW4udWF2Y2FuLmVxdWlwbWVudC5lc2MuU3RhdHVzLCBsYW1iZGEgZTogZm91bmQudXBkYXRlKHtlLm1lc3NhZ2UuZXNjX2luZGV4OiByb3VuZChlLm1lc3NhZ2Uudm9sdGFnZSwgMSl9KSkKdDAgPSB0aW1lLnRpbWUoKQp3aGlsZSB0aW1lLnRpbWUoKSAtIHQwIDwgMi4wOgogICAgdHJ5OiBuLnNwaW4oMC4wNSkKICAgIGV4Y2VwdCBFeGNlcHRpb246IHBhc3MKbi5jbG9zZSgpCnByaW50KCJGT1VORDoiICsgIiwiLmpvaW4oZiJ7a306e3Z9ViIgZm9yIGssIHYgaW4gc29ydGVkKGZvdW5kLml0ZW1zKCkpKSkK'))\""
+    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 -c \"import base64; exec(base64.b64decode('aW1wb3J0IHRpbWUsIHNlcmlhbCwgZHJvbmVjYW4KcyA9IHNlcmlhbC5TZXJpYWwoIi9kZXYvdHR5QUNNMCIsIDEwMDAwMDAsIHRpbWVvdXQ9MC4xKQpzLndyaXRlKGIiXHJcckNcciIpOyB0aW1lLnNsZWVwKDAuMSk7IHMuY2xvc2UoKQpuID0gZHJvbmVjYW4ubWFrZV9ub2RlKCIvZGV2L3R0eUFDTTAiLCBub2RlX2lkPTEyNiwgYml0cmF0ZT0xMDAwMDAwLCBiYXVkcmF0ZT0xMDAwMDAwKQpkcm9uZWNhbi5sb2FkX2RzZGwoKQpmb3VuZCA9IHt9Cm4uYWRkX2hhbmRsZXIoZHJvbmVjYW4udWF2Y2FuLmVxdWlwbWVudC5lc2MuU3RhdHVzLCBsYW1iZGEgZTogZm91bmQudXBkYXRlKHtlLm1lc3NhZ2UuZXNjX2luZGV4OiByb3VuZChlLm1lc3NhZ2Uudm9sdGFnZSwgMSl9KSkKdDAgPSB0aW1lLnRpbWUoKQp3aGlsZSB0aW1lLnRpbWUoKSAtIHQwIDwgMi4wOgogICAgdHJ5OiBuLnNwaW4oMC4wNSkKICAgIGV4Y2VwdCBFeGNlcHRpb246IHBhc3MKbi5jbG9zZSgpCnByaW50KCJGT1VORDoiICsgIiwiLmpvaW4oZiJ7a306e3Z9ViIgZm9yIGssIHYgaW4gc29ydGVkKGZvdW5kLml0ZW1zKCkpKSkK'))\""
     try:
         ssh.connect(cfg.get("ip","10.200.200.1"), username="root", password=cfg.get("pwd","wirenboard"), timeout=5)
         _, stdout, _ = ssh.exec_command(cmd)
@@ -183,17 +183,24 @@ async def ws_ep(ws: WebSocket):
         try:
             steps_arg = ",".join(str(x) for x in plan)
             mode_arg = "throttle" if (cat == "noprop" or m == "throttle") else "thrust"
-            cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f bench_test.py 2>/dev/null; pkill -9 -f thrust_test.py 2>/dev/null; pkill -9 -f prop_test.py 2>/dev/null; fuser -k /dev/ttyACM0 2>/dev/null; sleep 1.2; python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
+            cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f bench_test.py 2>/dev/null; pkill -9 -f thrust_test.py 2>/dev/null; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
             await ws.send_json({"log":f"Подключаюсь к WB8 ({cfg['ip']})..."})
             ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
             chan = ssh.get_transport().open_session(); chan.get_pty()
             chan.exec_command(cmd)
             wb_chan = chan
-            while not chan.exit_status_ready():
+            err_buf = []
+            while not chan.exit_status_ready() or chan.recv_ready() or chan.recv_stderr_ready():
                 if chan.recv_ready():
                     txt = chan.recv(1024).decode("utf-8", errors="ignore").strip()
                     if txt: await ws.send_json({"log": txt.splitlines()[-1]})
+                if chan.recv_stderr_ready():
+                    et = chan.recv_stderr(1024).decode("utf-8", errors="ignore").strip()
+                    if et: err_buf.append(et)
                 await asyncio.sleep(0.08)
+            if chan.recv_exit_status() != 0 and err_buf:
+                await ws.send_json({"done":1,"stop":1,"log":"Ошибка на WB8: " + " | ".join(err_buf)[-180:]})
+                ssh.close(); return
             sftp = ssh.open_sftp()
             files = [f for f in sftp.listdir_attr("/root/bench_logs") if f.filename.endswith(".csv")]
             if files:
