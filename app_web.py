@@ -2,7 +2,7 @@ import asyncio, csv, io, json, math, os, threading, webbrowser, paramiko, uvicor
 from fastapi import FastAPI, WebSocket, UploadFile, File
 from fastapi.responses import HTMLResponse, Response
 
-app = FastAPI(); stop_flag = False; wb_chan = None
+app = FastAPI(); stop_flag = False; wb_chan = None; active_wb = {"ip": "10.200.200.1", "pwd": "wirenboard"}
 last_csv = {"name": "bench_log.csv", "txt": ""}
 os.makedirs("wb_logs/with_prop", exist_ok=True)
 os.makedirs("wb_logs/no_prop", exist_ok=True)
@@ -114,6 +114,15 @@ async def st():
     if wb_chan:
         try: wb_chan.send("\x03")
         except Exception: pass
+    def kill_remote():
+        try:
+            c = paramiko.SSHClient(); c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            c.connect(active_wb["ip"], username="root", password=active_wb["pwd"], timeout=3)
+            c.exec_command("pkill -2 -f '[p]rop_test.py' 2>/dev/null; sleep 0.4; pkill -9 -f '[p]rop_test.py' 2>/dev/null")
+            c.close()
+        except Exception:
+            pass
+    threading.Thread(target=kill_remote, daemon=True).start()
     return {"ok": 1}
 
 @app.post("/scan_esc")
@@ -197,6 +206,7 @@ async def ws_ep(ws: WebSocket):
             mode_arg = "throttle" if (cat == "noprop" or m == "throttle") else "thrust"
             runner_sh = "#!/bin/sh\nsystemctl stop dronecan-bridge.service\npkill -9 -f '[b]ench_test.py' 2>/dev/null\npkill -9 -f '[t]hrust_test.py' 2>/dev/null\npkill -9 -f '[p]rop_test.py' 2>/dev/null\nsleep 0.8\nexport PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages\nexec /usr/bin/python3 -u /root/prop_test.py \"$@\"\n"
             await ws.send_json({"log": f"Подключаюсь к WB8 ({cfg['ip']})..."})
+            active_wb["ip"], active_wb["pwd"] = cfg["ip"], cfg["pwd"]
             ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
             sftp_init = ssh.open_sftp()
             with sftp_init.open("/root/run_bench.sh", "w") as rf:
@@ -215,10 +225,11 @@ async def ws_ep(ws: WebSocket):
                     line = await asyncio.to_thread(stdout.readline)
                     ls = line.strip()
                     if ls.startswith("LIVE|"):
-                        p = ls.split("|")
-                        if len(p) >= 10:
+                        parts = ls.split("|")
+                        if len(parts) >= 10:
+                            _, ts_s, tg_s, th_s, cu_s, ga_s, rp_s, vl_s, tm_s, ef_s = parts[:10]
                             try:
-                                await ws.send_json({"s":"[WB8 LIVE]","t":float(p),"tg":float(p),"th":float(p),"cu":float(p),"ga":float(p),"rp":int(float(p)),"vl":float(p),"tm":float(p),"ef":float(p)})
+                                await ws.send_json({"s":"[WB8 LIVE]","t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":float(ga_s),"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s)})
                             except Exception: pass
                     elif ls:
                         try: await ws.send_json({"log": ls})
