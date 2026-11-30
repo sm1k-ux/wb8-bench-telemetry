@@ -152,6 +152,7 @@ async def ws_ep(ws: WebSocket):
     global stop_flag, wb_chan
     await ws.accept()
     cfg = json.loads(await ws.receive_text())
+    print(">>> WS START CFG:", cfg, flush=True)
     src, cat, m = cfg.get("src","sim"), cfg.get("cat","prop"), cfg.get("mode","thrust")
     esc_idx = int(cfg.get("esc_idx", 7))
     motor_name = cfg.get("motor", "8017_KV120").replace(" ", "_")
@@ -195,19 +196,24 @@ async def ws_ep(ws: WebSocket):
             cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f '[b]ench_test.py' 2>/dev/null; pkill -9 -f '[t]hrust_test.py' 2>/dev/null; pkill -9 -f '[p]rop_test.py' 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
             await ws.send_json({"log":f"Подключаюсь к WB8 ({cfg['ip']})..."})
             ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
+            print(">>> SSH EXEC:", cmd, flush=True)
             stdin, stdout, stderr = ssh.exec_command(cmd)
             chan = stdout.channel
             wb_chan = chan
             err_buf = []
-            while not chan.exit_status_ready() or chan.recv_ready() or chan.recv_stderr_ready():
-                while chan.recv_ready():
-                    line = stdout.readline().strip()
-                    if line:
-                        await ws.send_json({"log": line})
-                while chan.recv_stderr_ready():
-                    eline = stderr.readline().strip()
-                    if eline:
-                        err_buf.append(eline)
+            while True:
+                if chan.recv_ready():
+                    line = await asyncio.to_thread(stdout.readline)
+                    if line.strip():
+                        await ws.send_json({"log": line.strip()})
+                    continue
+                if chan.recv_stderr_ready():
+                    eline = await asyncio.to_thread(stderr.readline)
+                    if eline.strip():
+                        err_buf.append(eline.strip())
+                    continue
+                if chan.exit_status_ready():
+                    break
                 await asyncio.sleep(0.05)
             rc = chan.recv_exit_status()
             if rc != 0 and err_buf:
@@ -229,6 +235,7 @@ async def ws_ep(ws: WebSocket):
                 await ws.send_json({"done":1,"stop":stop_flag,"log":"CSV не найден в /root/bench_logs"})
             sftp.close()
         except Exception as ex:
+            import traceback; traceback.print_exc()
             await ws.send_json({"done":1,"stop":1,"log":f"Ошибка SSH: {ex}"})
         finally:
             wb_chan = None; ssh.close()
