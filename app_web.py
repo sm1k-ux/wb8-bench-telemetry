@@ -7,8 +7,8 @@ os.makedirs("wb_logs", exist_ok=True)
 
 def parse_csv_data(txt, custom_steps=None):
     rows = list(csv.DictReader(io.StringIO(txt)))
-    steps, ser = {}, {"t":[],"tg":[],"th":[],"cu":[],"ef":[]}
-    mt = mc = mr = mtmp = be = 0.0
+    steps, ser = {}, {"t":[],"tg":[],"th":[],"cu":[],"ef":[],"ga":[]}
+    mt = mc = mr = mtmp = be = mga = 0.0
     for r in rows:
         try:
             ts, ph = float(r.get("Time_sec", 0)), r.get("Phase", "")
@@ -20,8 +20,8 @@ def parse_csv_data(txt, custom_steps=None):
             re = r.get("Efficiency_g_W")
             eff = float(re) if (re not in (None, "")) else (round((th*101.9716)/(vlt*cur), 2) if (th>0.5 and vlt*cur>1.0) else 0.0)
             ser["t"].append(round(ts, 2)); ser["tg"].append(round(tgt, 2)); ser["th"].append(round(th, 2))
-            ser["cu"].append(round(cur, 2)); ser["ef"].append(round(eff if th>0.5 else 0.0, 2))
-            mt, mc, mr, mtmp = max(mt, th), max(mc, cur), max(mr, rpm), max(mtmp, tmp)
+            ser["cu"].append(round(cur, 2)); ser["ef"].append(round(eff if th>0.5 else 0.0, 2)); ser["ga"].append(round(thr, 1))
+            mt, mc, mr, mtmp, mga = max(mt, th), max(mc, cur), max(mr, rpm), max(mtmp, tmp), max(mga, thr)
             if th > 1.0: be = max(be, eff)
             is_h, is_p = (ph == "HOLD" and tgt > 0), (ph == "PID_RUN" and tgt > 0 and abs(th - tgt) <= 3.5)
             is_d = (ph == "" and r.get("Step_Idx") and int(float(r.get("Step_Idx", 0))) > 0 and abs(th - tgt) <= 3.5)
@@ -31,7 +31,7 @@ def parse_csv_data(txt, custom_steps=None):
                 st["thr"].append(thr); st["rpm"].append(rpm); st["cu"].append(cur); st["vl"].append(vlt); st["ef"].append(eff)
         except Exception: continue
     s_list = [{"st":f"{k:g} {u}","thr":round(sum(v["thr"])/len(v["thr"]),1),"rpm":int(sum(v["rpm"])/len(v["rpm"])),"cu":round(sum(v["cu"])/len(v["cu"]),1),"vl":round(sum(v["vl"])/len(v["vl"]),1),"ef":round(sum(v["ef"])/len(v["ef"]),2)} for (u,k),v in sorted(steps.items()) if v["thr"]]
-    return {"steps": s_list, "series": ser, "kpi": {"th": round(mt, 1), "cu": round(mc, 1), "rp": mr, "ef": round(be, 2), "tm": round(mtmp, 1)}}
+    return {"steps": s_list, "series": ser, "kpi": {"th": round(mt, 1), "cu": round(mc, 1), "rp": mr, "ef": round(be, 2), "tm": round(mtmp, 1), "ga": round(mga, 1)}}
 
 @app.get("/", response_class=HTMLResponse)
 async def home(): return open("ui.html", encoding="utf-8").read()
@@ -86,7 +86,7 @@ async def ws_ep(ws: WebSocket):
                     stop_flag = True; alarm_msg = f"ОТСЕЧКА ПО ТОКУ! {cur:.1f} А > {max_curr:.1f} А"; break
                 ef = round((ct*101.97)/(vlt*cur) if cur>1 else 0, 2)
                 rows_buf.append(f"{t:.2f},PID_RUN,{tn:.1f},{tp:.1f},{rpm},{vlt:.2f},{cur:.2f},{ct:.2f},{ef},{tmp:.1f}")
-                await ws.send_json({"s":f"[SIM] Шаг {i+1}/{len(plan)} ({tgt:g} {'%' if m=='throttle' else 'Н'})","t":round(t,2),"tg":round(tn,1),"th":round(ct,2),"cu":round(cur,2),"rp":rpm,"vl":round(vlt,2),"tm":round(tmp,1),"ef":ef})
+                await ws.send_json({"s":f"[SIM] Шаг {i+1}/{len(plan)} ({tgt:g} {'%' if m=='throttle' else 'Н'})","t":round(t,2),"tg":round(tn,1),"th":round(ct,2),"cu":round(cur,2),"ga":round(tp,1),"rp":rpm,"vl":round(vlt,2),"tm":round(tmp,1),"ef":ef})
                 await asyncio.sleep(0.04)
         csv_txt = "Time_sec,Phase,Target_Thrust_N,Throttle_Pct,RPM,Voltage_V,Current_A,Thrust_N,Efficiency_g_W,Temp_C\n" + "\n".join(rows_buf)
         last_csv["name"], last_csv["txt"] = f"sim_{m}.csv", csv_txt

@@ -6,7 +6,7 @@ body{background:#090d16;color:#e2e8f0;font-family:-apple-system,sans-serif;margi
 button,select,input{background:#1e293b;color:#fff;border:1px solid #334155;padding:7px 11px;border-radius:8px;font-weight:600;font-size:13px}
 button{cursor:pointer}.go{background:#7c3aed;border:none}.st-btn{background:#dc2626;border:none}.up{background:#2563eb;border:none}
 .st{background:#111827;border:1px solid #1f2937;padding:10px 14px;border-radius:8px;color:#38bdf8;margin-bottom:12px;font-size:13px}
-.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}
 .card{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:12px}
 .lbl{font-size:11px;color:#94a3b8}.val{font-size:24px;font-weight:800;margin-top:4px}
 #box{width:100%;height:370px;background:#111827;border:1px solid #1f2937;border-radius:10px;margin-bottom:12px}
@@ -32,7 +32,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 </div>
 <div class="st" id="st">Готов к работе. Настрой ступени или выбери пресет и нажми «Старт».</div>
 <div class="kpis">
-<div class="card"><div class="lbl">ТЯГА</div><div class="val" id="k1" style="color:#38bdf8">0.0 Н</div></div>
+<div class="card"><div class="lbl">ТЯГА</div><div class="val" id="k1" style="color:#38bdf8">0.0 Н</div></div><div class="card"><div class="lbl">ГАЗ (ШИМ)</div><div class="val" id="k6" style="color:#fb923c">0.0 %</div></div>
 <div class="card"><div class="lbl">ТОК ХОЛЛА</div><div class="val" id="k2" style="color:#f87171">0.0 А</div></div>
 <div class="card"><div class="lbl">ОБОРОТЫ</div><div class="val" id="k3" style="color:#a78bfa">0 RPM</div></div>
 <div class="card"><div class="lbl">КПД</div><div class="val" id="k4" style="color:#34d399">0.00 г/Вт</div></div>
@@ -41,7 +41,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 <table><thead><tr><th>Ступень</th><th>Средний газ</th><th>Обороты (RPM)</th><th>Ток Холла (А)</th><th>Напряжение (В)</th><th>Эффективность (г/Вт)</th></tr></thead><tbody id="tb"></tbody></table>
 <script>
 const box=document.getElementById("box"),cv=document.getElementById("cv"),ctx=cv.getContext("2d");
-let d={t:[],tg:[],th:[],cu:[],ef:[]};
+let d={t:[],tg:[],th:[],cu:[],ef:[],ga:[]};
 function togWb(){document.getElementById("wb_cfg").style.display=document.getElementById("src").value==="wb"?"inline-flex":"none";}
 function applyPreset(){
   let m=document.getElementById("m").value, si=document.getElementById("steps_in"), hi=document.getElementById("hold_in");
@@ -54,22 +54,22 @@ function draw(){
   const w=box.clientWidth,h=box.clientHeight;cv.width=w;cv.height=h;ctx.clearRect(0,0,w,h);
   const pl=46,pr=46,pt=28,pb=24,pw=w-pl-pr,ph=h-pt-pb;
   ctx.strokeStyle="#1e293b";ctx.lineWidth=1;ctx.font="11px sans-serif";
-  let maxL = Math.max(10, ...d.tg, ...d.th, ...d.cu);
+  let maxL = Math.max(10, ...d.tg, ...d.th, ...d.cu, ...(d.ga||[]));
   maxL = Math.ceil(maxL / 10) * 10;
   let maxR = Math.max(4, ...d.ef);
   maxR = Math.ceil(maxR);
   for(let i=0;i<=4;i++){let y=pt+ph/4*i;ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(w-pr,y);ctx.stroke();ctx.fillStyle="#64748b";ctx.fillText(String(Math.round(maxL-i*(maxL/4))),8,y+4);ctx.fillText((maxR-i*(maxR/4)).toFixed(1),w-36,y+4);}
   ctx.fillStyle="#38bdf8";ctx.fillText("Н / А / %",8,15);ctx.fillStyle="#34d399";ctx.fillText("г/Вт",w-36,15);
-  const leg=[["Уставка","#64748b"],["Тяга (Н)","#38bdf8"],["Ток (А)","#f87171"],["КПД (г/Вт)","#34d399"]];
+  const leg=[["Уставка","#64748b"],["Тяга (Н)","#38bdf8"],["Ток (А)","#f87171"],["КПД (г/Вт)","#34d399"],["Газ (%)","#fb923c"]];
   let lx=pl+25;for(let it of leg){ctx.fillStyle=it.at(1);ctx.fillRect(lx,10,12,3);ctx.fillStyle="#cbd5e1";ctx.fillText(it.at(0),lx+16,15);lx+=110;}
   let n=d.t.length;if(n<2)return;
   function pln(a,mx,c){ctx.strokeStyle=c;ctx.lineWidth=2.5;ctx.beginPath();for(let i=0;i<n;i++){let v=Math.max(0,a.at(i));let x=pl+i/(n-1)*pw,y=pt+ph-Math.min(1,v/mx)*ph;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
-  pln(d.tg,maxL,"#64748b");pln(d.th,maxL,"#38bdf8");pln(d.cu,maxL,"#f87171");pln(d.ef,maxR,"#34d399");
+  pln(d.tg,maxL,"#64748b");pln(d.th,maxL,"#38bdf8");pln(d.cu,maxL,"#f87171");pln(d.ef,maxR,"#34d399");if(d.ga)pln(d.ga,maxL,"#fb923c");
   ctx.fillStyle="#94a3b8";ctx.fillText("0.0 с",pl,h-6);ctx.fillText(d.t.at(-1)+" с",w-pr-35,h-6);
 }
 window.onresize=draw;draw();
 function go(){
-  d={t:[],tg:[],th:[],cu:[],ef:[]};setTbl([]);draw();
+  d={t:[],tg:[],th:[],cu:[],ef:[],ga:[]};setTbl([]);draw();
   let ws=new WebSocket("ws://"+location.host+"/ws");
   ws.onopen=()=>ws.send(JSON.stringify({src:document.getElementById("src").value,mode:document.getElementById("m").value,ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,steps:document.getElementById("steps_in").value,hold:document.getElementById("hold_in").value,max_c:document.getElementById("maxc_in").value}));
   ws.onmessage=e=>{
@@ -82,15 +82,15 @@ function go(){
       return;
     }
     document.getElementById("st").innerText=m.s+" | "+m.t+" с | ESC: "+m.tm+"°C";
-    document.getElementById("k1").innerText=m.th+" Н";document.getElementById("k2").innerText=m.cu+" А";document.getElementById("k3").innerText=m.rp+" RPM";document.getElementById("k4").innerText=m.ef+" г/Вт";document.getElementById("k5").innerText=m.vl+" В";
-    d.t.push(m.t);d.tg.push(m.tg);d.th.push(m.th);d.cu.push(m.cu);d.ef.push(m.ef);draw();
+    document.getElementById("k1").innerText=m.th+" Н";document.getElementById("k2").innerText=m.cu+" А";document.getElementById("k3").innerText=m.rp+" RPM";document.getElementById("k4").innerText=m.ef+" г/Вт";document.getElementById("k5").innerText=m.vl+" В";document.getElementById("k6").innerText=(m.ga||0)+" %";
+    d.t.push(m.t);d.tg.push(m.tg);d.th.push(m.th);d.cu.push(m.cu);d.ef.push(m.ef);d.ga.push(m.ga||0);draw();
   };
 }
 async function upCsv(inp){
   if(!inp.files.length)return;
   let fd=new FormData();fd.append("file",inp.files.item(0));
   let res=await(await fetch("/csv",{method:"POST",body:fd})).json();
-  d=res.series;setTbl(res.steps);draw();if(res.kpi){document.getElementById("k1").innerText=res.kpi.th+" Н";document.getElementById("k2").innerText=res.kpi.cu+" А";document.getElementById("k3").innerText=res.kpi.rp+" RPM";document.getElementById("k4").innerText=res.kpi.ef+" г/Вт";document.getElementById("k5").innerText=res.kpi.tm+" °C";}
+  d=res.series;setTbl(res.steps);draw();if(res.kpi){document.getElementById("k1").innerText=res.kpi.th+" Н";document.getElementById("k2").innerText=res.kpi.cu+" А";document.getElementById("k3").innerText=res.kpi.rp+" RPM";document.getElementById("k4").innerText=res.kpi.ef+" г/Вт";document.getElementById("k5").innerText=res.kpi.tm+" °C";document.getElementById("k6").innerText=(res.kpi.ga||0)+" %";}
   document.getElementById("st").innerText="Загружен файл: "+inp.files.item(0).name;
 }
 </script></body></html>
