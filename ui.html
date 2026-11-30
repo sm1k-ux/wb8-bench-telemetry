@@ -509,6 +509,14 @@ function renderEditors(){
 function addPreset(){ appCfg.presets.push({id:"p"+Date.now(), name:"Новый пресет", mtype:document.getElementById("mtype").value, cat:document.getElementById("cat").value, steps:"20, 40, 20", hold:5, max_c:50}); renderEditors(); }
 function addMotor(){ appCfg.motors.push({id:"Motor_"+Date.now(), name:"Новый мотор", mtype:document.getElementById("mtype").value, esc:5}); renderEditors(); }
 async function saveSettings(){
+  document.querySelectorAll("#ed_presets > div").forEach((row,i)=>{
+    let els=row.querySelectorAll("input, select"), p=appCfg.presets.at(i);
+    if(els.length>=6&&p){p.name=els.item(0).value;p.mtype=els.item(1).value;p.cat=els.item(2).value;p.steps=els.item(3).value;p.hold=+els.item(4).value;p.max_c=+els.item(5).value;}
+  });
+  document.querySelectorAll("#ed_motors > div").forEach((row,i)=>{
+    let els=row.querySelectorAll("input, select"), m=appCfg.motors.at(i);
+    if(els.length>=4&&m){m.name=els.item(0).value;m.id=els.item(1).value;m.mtype=els.item(2).value;m.esc=+els.item(3).value;}
+  });
   let mt = document.getElementById("mtype").value;
   appCfg.tuning[mt] = {
     kp_up:+document.getElementById("t_kp_up").value, kp_dn:+document.getElementById("t_kp_dn").value,
