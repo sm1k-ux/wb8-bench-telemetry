@@ -41,7 +41,9 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 <table><thead><tr><th>Ступень</th><th>Средний газ</th><th>Обороты (RPM)</th><th>Ток Холла (А)</th><th>Напряжение (В)</th><th>Эффективность (г/Вт)</th></tr></thead><tbody id="tb"></tbody></table>
 <script>
 const box=document.getElementById("box"),cv=document.getElementById("cv"),ctx=cv.getContext("2d");
-let d={t:[],tg:[],th:[],cu:[],ef:[],ga:[]};
+let d={t:[],tg:[],th:[],cu:[],ef:[],ga:[]}, hoverIdx=-1;
+cv.addEventListener("mousemove",e=>{if(d.t.length<2)return;let r=cv.getBoundingClientRect(),x=e.clientX-r.left,pw=box.clientWidth-92;hoverIdx=Math.max(0,Math.min(d.t.length-1,Math.round((x-46)/pw*(d.t.length-1))));draw();});
+cv.addEventListener("mouseleave",()=>{hoverIdx=-1;draw();});
 function togWb(){document.getElementById("wb_cfg").style.display=document.getElementById("src").value==="wb"?"inline-flex":"none";}
 function applyPreset(){
   let m=document.getElementById("m").value, si=document.getElementById("steps_in"), hi=document.getElementById("hold_in");
@@ -66,6 +68,32 @@ function draw(){
   function pln(a,mx,c){ctx.strokeStyle=c;ctx.lineWidth=2.5;ctx.beginPath();for(let i=0;i<n;i++){let v=Math.max(0,a.at(i));let x=pl+i/(n-1)*pw,y=pt+ph-Math.min(1,v/mx)*ph;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
   pln(d.tg,maxL,"#64748b");pln(d.th,maxL,"#38bdf8");pln(d.cu,maxL,"#f87171");pln(d.ef,maxR,"#34d399");if(d.ga)pln(d.ga,maxL,"#fb923c");
   ctx.fillStyle="#94a3b8";ctx.fillText("0.0 с",pl,h-6);ctx.fillText(d.t.at(-1)+" с",w-pr-35,h-6);
+  if(hoverIdx>=0 && hoverIdx<n){
+    let hx=pl+hoverIdx/(n-1)*pw;
+    ctx.save();ctx.strokeStyle="rgba(226,232,240,0.45)";ctx.lineWidth=1;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(hx,pt);ctx.lineTo(hx,pt+ph);ctx.stroke();ctx.restore();
+    let pts=[
+      {v:d.th.at(hoverIdx),mx:maxL,c:"#38bdf8"},
+      {v:d.ga?d.ga.at(hoverIdx):0,mx:maxL,c:"#fb923c"},
+      {v:d.cu.at(hoverIdx),mx:maxL,c:"#f87171"},
+      {v:d.ef.at(hoverIdx),mx:maxR,c:"#34d399"}
+    ];
+    for(let p of pts){
+      let py=pt+ph-Math.min(1,Math.max(0,p.v)/p.mx)*ph;
+      ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(hx,py,4.5,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="#090d16";ctx.lineWidth=1.5;ctx.stroke();
+    }
+    let bw=165,bh=118,bx=(hx+bw+16>w-pr)?(hx-bw-12):(hx+12),by=pt+12;
+    ctx.fillStyle="rgba(15,23,42,0.94)";ctx.strokeStyle="#334155";ctx.lineWidth=1;
+    ctx.beginPath();ctx.roundRect(bx,by,bw,bh,8);ctx.fill();ctx.stroke();
+    ctx.font="bold 12px sans-serif";ctx.fillStyle="#f8fafc";ctx.fillText("Время: "+d.t.at(hoverIdx)+" с",bx+10,by+20);
+    ctx.font="12px sans-serif";
+    ctx.fillStyle="#94a3b8";ctx.fillText("Уставка: "+d.tg.at(hoverIdx),bx+10,by+38);
+    ctx.fillStyle="#38bdf8";ctx.fillText("Тяга: "+d.th.at(hoverIdx)+" Н",bx+10,by+56);
+    ctx.fillStyle="#fb923c";ctx.fillText("Газ: "+(d.ga?d.ga.at(hoverIdx):0)+" %",bx+10,by+74);
+    ctx.fillStyle="#f87171";ctx.fillText("Ток: "+d.cu.at(hoverIdx)+" А",bx+10,by+92);
+    ctx.fillStyle="#34d399";ctx.fillText("КПД: "+d.ef.at(hoverIdx)+" г/Вт",bx+10,by+110);
+  }
 }
 window.onresize=draw;draw();
 function go(){
