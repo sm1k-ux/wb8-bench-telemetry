@@ -114,6 +114,29 @@ async def st():
         except Exception: pass
     return {"ok": 1}
 
+@app.post("/scan_esc")
+async def scan_esc(cfg: dict):
+    ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    py_scan = "import time,serial,dronecan; s=serial.Serial('/dev/ttyACM0',1000000,timeout=0.1); s.write(b'\\r\\rC\\r'); time.sleep(0.1); s.close(); n=dronecan.make_node('/dev/ttyACM0',node_id=126,bitrate=1000000,baudrate=1000000); dronecan.load_dsdl(); found={}; n.add_handler(dronecan.uavcan.equipment.esc.Status, lambda e: found.update({e.message.esc_index: round(e.message.voltage,1)})); t0=time.time();
+while time.time()-t0<2.0:
+ try: n.spin(0.05)
+ except Exception: pass
+n.close(); print('FOUND:'+','.join(f'{k}:{v}V' for k,v in sorted(found.items())))"
+    cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.3; python3 -c \"{py_scan}\""
+    try:
+        ssh.connect(cfg.get("ip","10.200.200.1"), username="root", password=cfg.get("pwd","wirenboard"), timeout=5)
+        _, stdout, _ = ssh.exec_command(cmd)
+        out = stdout.read().decode("utf-8", errors="ignore")
+        ssh.close()
+        for line in out.splitlines():
+            if line.startswith("FOUND:"):
+                raw = line.replace("FOUND:", "").strip()
+                items = [{"idx": int(x.split(":")), "v": x.split(":")} for x in raw.split(",") if ":" in x]
+                return {"ok": True, "escs": items}
+        return {"ok": True, "escs": []}
+    except Exception as ex:
+        return {"ok": False, "err": str(ex)}
+
 @app.post("/csv")
 async def up_csv(file: UploadFile = File(...)):
     txt = (await file.read()).decode("utf-8", errors="ignore")
@@ -126,6 +149,8 @@ async def ws_ep(ws: WebSocket):
     await ws.accept()
     cfg = json.loads(await ws.receive_text())
     src, cat, m = cfg.get("src","sim"), cfg.get("cat","prop"), cfg.get("mode","thrust")
+    esc_idx = int(cfg.get("esc_idx", 7))
+    motor_name = cfg.get("motor", "8017_KV120").replace(" ", "_")
     raw_steps = [float(x.strip()) for x in cfg.get("steps","20,40,60,80,60,40,20").split(",") if x.strip()]
     plan = raw_steps if raw_steps else [20.0, 40.0, 60.0, 80.0]
     hold_sec = max(1.0, float(cfg.get("hold", 2.0)))
@@ -155,7 +180,7 @@ async def ws_ep(ws: WebSocket):
                 await ws.send_json({"s":f"[SIM] Шаг {i+1}/{len(plan)} ({tgt:g} {'%' if m=='throttle' else 'Н'})","t":round(t,2),"tg":round(tn,1),"th":round(ct,2),"cu":round(cur,2),"ga":round(tp,1),"rp":rpm,"vl":round(vlt,2),"tm":round(tmp,1),"ef":ef})
                 await asyncio.sleep(0.04)
         csv_txt = "Time_sec,Phase,Target_Thrust_N,Throttle_Pct,RPM,Voltage_V,Current_A,Thrust_N,Efficiency_g_W,Temp_C\n" + "\n".join(rows_buf)
-        last_csv["name"], last_csv["txt"] = f"sim_{cat}_{m}.csv", csv_txt
+        last_csv["name"], last_csv["txt"] = f"sim_{cat}_{motor_name}_idx{esc_idx}.csv", csv_txt
         parsed = parse_csv_data(csv_txt, plan)
         await ws.send_json({"done":1,"stop":stop_flag,"alarm":alarm_msg,"full":parsed})
     else:
@@ -163,7 +188,7 @@ async def ws_ep(ws: WebSocket):
         try:
             steps_arg = ",".join(str(x) for x in plan)
             mode_arg = "throttle" if (cat == "noprop" or m == "throttle") else "thrust"
-            cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f bench_test.py 2>/dev/null; pkill -9 -f thrust_test.py 2>/dev/null; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.5; python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr}"
+            cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f bench_test.py 2>/dev/null; pkill -9 -f thrust_test.py 2>/dev/null; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.5; python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
             await ws.send_json({"log":f"Подключаюсь к WB8 ({cfg['ip']})..."})
             ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
             chan = ssh.get_transport().open_session(); chan.get_pty()
@@ -179,7 +204,7 @@ async def ws_ep(ws: WebSocket):
             if files:
                 latest = max(files, key=lambda x: x.st_mtime).filename
                 sub_dir = "no_prop" if cat == "noprop" else "with_prop"
-                latest_tagged = f"{cat}_{latest}"
+                latest_tagged = f"{cat}_{motor_name}_idx{esc_idx}_{latest}"
                 lp = os.path.join("wb_logs", sub_dir, latest_tagged)
                 sftp.get(f"/root/bench_logs/{latest}", lp)
                 raw_txt = open(lp, encoding="utf-8", errors="ignore").read()
