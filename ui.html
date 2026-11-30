@@ -314,7 +314,7 @@ async function upCsv(inp){if(!inp.files.length)return;let fd=new FormData();fd.a
   <div style="display:flex;justify-content:space-between;align-items:center;background:#111827;border:1px solid #1e293b;border-radius:12px;padding:12px 16px;margin-bottom:12px">
     <div style="display:flex;align-items:center;gap:12px">
       <button id="man_conn_btn" style="background:#16a34a;border:none;font-weight:700;padding:8px 16px" onclick="toggleManConn()">⚡ Подключить и заармировать стенд</button>
-      <button style="background:#dc2626;border:none;font-weight:700;padding:8px 16px" onclick="emergencyManStop()">■ АВАРИЙНЫЙ СТОП (0%)</button>
+      
       <span id="man_st" style="font-size:13px;color:#94a3b8">Стенд не заармирован</span>
     </div>
     <div style="font-size:12px;color:#38bdf8">Активный профиль ПИД: <strong id="man_prof_txt">Взлётный (KV120 + V120)</strong></div>
@@ -383,6 +383,11 @@ function onSwitchChannel(k){if(k==="throttle"&&document.getElementById("sw_thr")
 function onSliderMove(k,v){if(k==="throttle"){document.getElementById("rng_thr").value=v;document.getElementById("num_thr").value=v;}else{document.getElementById("rng_pid").value=v;document.getElementById("num_pid").value=v;}sendManCmd();}
 function setQuickVal(k,v){onSliderMove(k,v);if(v>0){document.getElementById("sw_thr").checked=(k==="throttle");document.getElementById("sw_pid").checked=(k==="thrust");updateSwitchStyles();sendManCmd();}}
 function sendManCmd(){if(!manWs||manWs.readyState!==1)return;if(document.getElementById("sw_thr").checked)manWs.send(JSON.stringify({act:"cmd",kind:"throttle",val:+document.getElementById("num_thr").value}));else if(document.getElementById("sw_pid").checked)manWs.send(JSON.stringify({act:"cmd",kind:"thrust",val:+document.getElementById("num_pid").value}));else manWs.send(JSON.stringify({act:"cmd",kind:"off",val:0}));}
+function globalStop(){
+  try { emergencyManStop(); if(manArmed) toggleManConn(); } catch(e){}
+  try { stp(); } catch(e){}
+  fetch("/stop", {method:"POST"}).catch(()=>{});
+}
 function emergencyManStop(){document.getElementById("sw_thr").checked=false;document.getElementById("sw_pid").checked=false;onSliderMove("throttle",0);onSliderMove("thrust",0);updateSwitchStyles();sendManCmd();}
 function drawManChart(){let cv=document.getElementById("man_cv"),ctx=cv.getContext("2d");cv.width=cv.clientWidth||900;let w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);ctx.strokeStyle="#1e293b";for(let g=1;g<4;g++){let y=h*g/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}if(manPts.length<2)return;const plot=(fn,c)=>{ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();manPts.forEach((p,i)=>{let x=(i/(manPts.length-1))*w,y=h-Math.min(1,Math.max(0,fn(p)))*(h-14)-7;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});ctx.stroke();};plot(p=>p.th/100,"#38bdf8");plot(p=>p.ga/100,"#fb923c");plot(p=>p.rp/6000,"#a78bfa");}
 
