@@ -117,12 +117,7 @@ async def st():
 @app.post("/scan_esc")
 async def scan_esc(cfg: dict):
     ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    py_scan = "import time,serial,dronecan; s=serial.Serial('/dev/ttyACM0',1000000,timeout=0.1); s.write(b'\\r\\rC\\r'); time.sleep(0.1); s.close(); n=dronecan.make_node('/dev/ttyACM0',node_id=126,bitrate=1000000,baudrate=1000000); dronecan.load_dsdl(); found={}; n.add_handler(dronecan.uavcan.equipment.esc.Status, lambda e: found.update({e.message.esc_index: round(e.message.voltage,1)})); t0=time.time();
-while time.time()-t0<2.0:
- try: n.spin(0.05)
- except Exception: pass
-n.close(); print('FOUND:'+','.join(f'{k}:{v}V' for k,v in sorted(found.items())))"
-    cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.3; python3 -c \"{py_scan}\""
+    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.3; python3 -c \"import base64; exec(base64.b64decode('aW1wb3J0IHRpbWUsIHNlcmlhbCwgZHJvbmVjYW4KcyA9IHNlcmlhbC5TZXJpYWwoIi9kZXYvdHR5QUNNMCIsIDEwMDAwMDAsIHRpbWVvdXQ9MC4xKQpzLndyaXRlKGIiXHJcckNcciIpOyB0aW1lLnNsZWVwKDAuMSk7IHMuY2xvc2UoKQpuID0gZHJvbmVjYW4ubWFrZV9ub2RlKCIvZGV2L3R0eUFDTTAiLCBub2RlX2lkPTEyNiwgYml0cmF0ZT0xMDAwMDAwLCBiYXVkcmF0ZT0xMDAwMDAwKQpkcm9uZWNhbi5sb2FkX2RzZGwoKQpmb3VuZCA9IHt9Cm4uYWRkX2hhbmRsZXIoZHJvbmVjYW4udWF2Y2FuLmVxdWlwbWVudC5lc2MuU3RhdHVzLCBsYW1iZGEgZTogZm91bmQudXBkYXRlKHtlLm1lc3NhZ2UuZXNjX2luZGV4OiByb3VuZChlLm1lc3NhZ2Uudm9sdGFnZSwgMSl9KSkKdDAgPSB0aW1lLnRpbWUoKQp3aGlsZSB0aW1lLnRpbWUoKSAtIHQwIDwgMi4wOgogICAgdHJ5OiBuLnNwaW4oMC4wNSkKICAgIGV4Y2VwdCBFeGNlcHRpb246IHBhc3MKbi5jbG9zZSgpCnByaW50KCJGT1VORDoiICsgIiwiLmpvaW4oZiJ7a306e3Z9ViIgZm9yIGssIHYgaW4gc29ydGVkKGZvdW5kLml0ZW1zKCkpKSkK'))\""
     try:
         ssh.connect(cfg.get("ip","10.200.200.1"), username="root", password=cfg.get("pwd","wirenboard"), timeout=5)
         _, stdout, _ = ssh.exec_command(cmd)
