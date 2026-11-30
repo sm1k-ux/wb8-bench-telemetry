@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>WB8 Telemetry PRO</title><style>
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>WB стенд</title><style>
 body{background:#090d16;color:#e2e8f0;font-family:-apple-system,sans-serif;margin:0;padding:18px}
 .top{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 .cfg-bar{display:flex;gap:10px;align-items:center;background:#111827;border:1px solid #1f2937;padding:10px 14px;border-radius:10px;margin-bottom:10px;flex-wrap:wrap;font-size:12px}
@@ -18,7 +18,7 @@ button{cursor:pointer}.go{background:#7c3aed;border:none}.st-btn{background:#dc2
 table{width:100%;border-collapse:collapse;background:#111827;border-radius:10px;overflow:hidden;border:1px solid #1f2937}
 th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size:13px}th{background:#0f172a;color:#94a3b8}
 </style></head><body>
-<div class="top"><div class="grp"><strong style="font-size:17px">WB8 Bench PRO</strong>
+<div class="top"><div class="grp"><strong style="font-size:17px">WB стенд</strong>
 <select id="src" onchange="togWb()"><option value="sim">Симуляция (Дома)</option><option value="wb">Реальный WB8 (SSH)</option></select>
 <span id="wb_cfg" style="display:none;gap:6px"><input id="ip" value="10.200.200.1" style="width:115px"><input id="pwd" type="password" value="wirenboard" style="width:100px"></span>
 <select id="m" onchange="applyPreset()"><option value="thrust">Пресет: Лесенка тяги (20→80 Н)</option><option value="throttle">Пресет: Лесенка газа (20→100%)</option><option value="endurance">Пресет: Ресурс 40 Н</option><option value="custom">Своя программа теста</option></select>
