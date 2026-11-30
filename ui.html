@@ -641,7 +641,8 @@ function addPreset(){ appCfg.presets.push({id:"p"+Date.now(),name:"Новый п
 function addMotor(){ appCfg.motors.push({id:"Motor_"+Date.now(),name:"Новый мотор",mtype:document.getElementById("mtype").value,esc:5});renderEditors(); }
 async function saveSettings(){
   let mt=document.getElementById("mtype").value;
-  appCfg.tuning[mt]={kp_up:+document.getElementById("t_kp_up").value,kp_dn:+document.getElementById("t_kp_dn").value,ki_up:+document.getElementById("t_ki_up").value,ki_dn:+document.getElementById("t_ki_dn").value,gas_min:+document.getElementById("t_gas_min").value,slew:+document.getElementById("t_slew").value,max_temp:+document.getElementById("t_max_temp").value,min_volt:+document.getElementById("t_min_volt").value};
+  let newTn={kp_up:+document.getElementById("t_kp_up").value,kp_dn:+document.getElementById("t_kp_dn").value,ki_up:+document.getElementById("t_ki_up").value,ki_dn:+document.getElementById("t_ki_dn").value,gas_min:+document.getElementById("t_gas_min").value,slew:+document.getElementById("t_slew").value,max_temp:+document.getElementById("t_max_temp").value,min_volt:+document.getElementById("t_min_volt").value};
+  if(mt==="lift") appCfg.tuning.lift=newTn; else appCfg.tuning.cruise=newTn;
   await fetch("/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(appCfg)});
   refreshMainSelectors();closeSettings();document.getElementById("st").innerText="Настройки и пресеты сохранены!";
 }
