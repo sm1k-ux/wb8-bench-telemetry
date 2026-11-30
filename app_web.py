@@ -8,21 +8,30 @@ os.makedirs("wb_logs", exist_ok=True)
 def parse_csv_data(txt, custom_steps=None):
     rows = list(csv.DictReader(io.StringIO(txt)))
     steps, ser = {}, {"t":[],"tg":[],"th":[],"cu":[],"ef":[]}
-    valid_targets = set(custom_steps) if custom_steps else {10,20,30,40,50,60,70,75,80,90,100}
+    mt = mc = mr = mtmp = be = 0.0
     for r in rows:
         try:
-            ts, ph = float(r.get("Time_sec",0)), r.get("Phase","")
-            tgt, thr = float(r.get("Target_Thrust_N",0)), float(r.get("Throttle_Pct",0))
-            rpm, vlt, cur = int(float(r.get("RPM",0))), float(r.get("Voltage_V",0)), float(r.get("Current_A",0))
-            th, eff = float(r.get("Thrust_N",0)), float(r.get("Efficiency_g_W",0))
-            ser["t"].append(round(ts,2)); ser["tg"].append(tgt); ser["th"].append(th); ser["cu"].append(cur); ser["ef"].append(eff if th>5 else 0)
-            if ph=="PID_RUN" and any(abs(tgt - vt) < 0.5 for vt in valid_targets) and abs(th-tgt)<=3.5:
-                key = round(tgt, 1)
-                st = steps.setdefault(key, {"thr":[],"rpm":[],"cu":[],"vl":[],"ef":[]})
+            ts, ph = float(r.get("Time_sec", 0)), r.get("Phase", "")
+            tgt = float(r.get("Target_Thrust_N") or r.get("Target_Thrust") or r.get("Target_Pct") or 0)
+            thr = float(r.get("Throttle_Pct") or r.get("Actual_Pct") or 0)
+            rpm, vlt, cur = int(float(r.get("RPM", 0))), float(r.get("Voltage_V", 0)), float(r.get("Current_A", 0))
+            th = float(r.get("Thrust_N") or r.get("Filt_Thrust") or r.get("Thrust") or 0)
+            tmp = float(r.get("Temp_C", 0))
+            re = r.get("Efficiency_g_W")
+            eff = float(re) if (re not in (None, "")) else (round((th*101.9716)/(vlt*cur), 2) if (th>0.5 and vlt*cur>1.0) else 0.0)
+            ser["t"].append(round(ts, 2)); ser["tg"].append(round(tgt, 2)); ser["th"].append(round(th, 2))
+            ser["cu"].append(round(cur, 2)); ser["ef"].append(round(eff if th>0.5 else 0.0, 2))
+            mt, mc, mr, mtmp = max(mt, th), max(mc, cur), max(mr, rpm), max(mtmp, tmp)
+            if th > 1.0: be = max(be, eff)
+            is_h, is_p = (ph == "HOLD" and tgt > 0), (ph == "PID_RUN" and tgt > 0 and abs(th - tgt) <= 3.5)
+            is_d = (ph == "" and r.get("Step_Idx") and int(float(r.get("Step_Idx", 0))) > 0 and abs(th - tgt) <= 3.5)
+            if is_h or is_p or is_d:
+                unit = "%" if is_h else "Н"
+                st = steps.setdefault((unit, round(tgt, 1)), {"thr":[],"rpm":[],"cu":[],"vl":[],"ef":[]})
                 st["thr"].append(thr); st["rpm"].append(rpm); st["cu"].append(cur); st["vl"].append(vlt); st["ef"].append(eff)
         except Exception: continue
-    s_list = [{"st":f"{k:g} Н","thr":round(sum(v["thr"])/len(v["thr"]),1),"rpm":int(sum(v["rpm"])/len(v["rpm"])),"cu":round(sum(v["cu"])/len(v["cu"]),1),"vl":round(sum(v["vl"])/len(v["vl"]),1),"ef":round(sum(v["ef"])/len(v["ef"]),2)} for k,v in sorted(steps.items()) if v["thr"]]
-    return {"steps":s_list, "series":ser}
+    s_list = [{"st":f"{k:g} {u}","thr":round(sum(v["thr"])/len(v["thr"]),1),"rpm":int(sum(v["rpm"])/len(v["rpm"])),"cu":round(sum(v["cu"])/len(v["cu"]),1),"vl":round(sum(v["vl"])/len(v["vl"]),1),"ef":round(sum(v["ef"])/len(v["ef"]),2)} for (u,k),v in sorted(steps.items()) if v["thr"]]
+    return {"steps": s_list, "series": ser, "kpi": {"th": round(mt, 1), "cu": round(mc, 1), "rp": mr, "ef": round(be, 2), "tm": round(mtmp, 1)}}
 
 @app.get("/", response_class=HTMLResponse)
 async def home(): return open("ui.html", encoding="utf-8").read()

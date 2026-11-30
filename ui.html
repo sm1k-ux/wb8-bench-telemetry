@@ -86,7 +86,7 @@ async function upCsv(inp){
   if(!inp.files.length)return;
   let fd=new FormData();fd.append("file",inp.files.item(0));
   let res=await(await fetch("/csv",{method:"POST",body:fd})).json();
-  d=res.series;setTbl(res.steps);draw();
+  d=res.series;setTbl(res.steps);draw();if(res.kpi){document.getElementById("k1").innerText=res.kpi.th+" Н";document.getElementById("k2").innerText=res.kpi.cu+" А";document.getElementById("k3").innerText=res.kpi.rp+" RPM";document.getElementById("k4").innerText=res.kpi.ef+" г/Вт";document.getElementById("k5").innerText=res.kpi.tm+" °C";}
   document.getElementById("st").innerText="Загружен файл: "+inp.files.item(0).name;
 }
 </script></body></html>
