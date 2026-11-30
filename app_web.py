@@ -8,7 +8,7 @@ os.makedirs("wb_logs", exist_ok=True)
 
 def parse_csv_data(txt, custom_steps=None):
     rows = list(csv.DictReader(io.StringIO(txt)))
-    steps, ser = {}, {"t":[],"tg":[],"th":[],"cu":[],"ef":[],"ga":[],"rp":[],"vl":[]}
+    steps, raw_rows, ser = {}, [], {"t":[],"tg":[],"th":[],"cu":[],"ef":[],"ga":[],"rp":[],"vl":[]}
     mt = mc = mr = mtmp = be = mga = max_w = 0.0
     v_start = v_min = None
     best_pt = {"ga": 0, "th": 0, "rp": 0, "ef": 0}
@@ -29,7 +29,7 @@ def parse_csv_data(txt, custom_steps=None):
 
             ser["t"].append(round(ts, 2)); ser["tg"].append(round(tgt, 2)); ser["th"].append(round(th, 2))
             ser["cu"].append(round(cur, 2)); ser["ef"].append(round(eff if th>0.5 else 0.0, 2))
-            ser["ga"].append(round(thr, 1)); ser["rp"].append(rpm); ser["vl"].append(round(vlt, 2))
+            ser["ga"].append(round(thr, 1)); ser["rp"].append(rpm); ser["vl"].append(round(vlt, 2)); raw_rows.append({"t": round(ts, 2), "ph": ph or "—", "tg": round(tgt, 1), "ga": round(thr, 1), "th": round(th, 2), "rp": rpm, "cu": round(cur, 2), "vl": round(vlt, 1), "tm": round(tmp, 1), "ef": round(eff, 2)})
 
             if vlt > 10.0:
                 if v_start is None: v_start = vlt
@@ -90,7 +90,7 @@ def parse_csv_data(txt, custom_steps=None):
         "pts": len(ser["t"])
     }
     return {
-        "steps": s_list,
+        "steps": s_list, "raw": raw_rows,
         "series": ser,
         "kpi": {"th": round(mt, 1), "cu": round(mc, 1), "rp": mr, "ef": round(be, 2), "tm": round(mtmp, 1), "ga": round(mga, 1)},
         "insights": insights
