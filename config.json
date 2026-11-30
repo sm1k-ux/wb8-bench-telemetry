@@ -1,0 +1,76 @@
+{
+  "motors": [
+    {
+      "id": "TMotor__KV120_V120",
+      "name": "Взлётный: KV120 + V120",
+      "mtype": "lift",
+      "esc": 5
+    },
+    {
+      "id": "TMotor_KV170_M260",
+      "name": "Маршевый: T-Motor KV170 + M260",
+      "mtype": "cruise",
+      "esc": 8
+    }
+  ],
+  "presets": [
+    {
+      "id": "p1",
+      "name": "Взлётный: С винтом (20→100 Н)",
+      "mtype": "lift",
+      "cat": "prop",
+      "steps": "20, 40, 60, 80, 100, 80, 60, 40, 20",
+      "hold": 7,
+      "max_c": 100
+    },
+    {
+      "id": "p2",
+      "name": "Взлётный: Без винта (15→40%)",
+      "mtype": "lift",
+      "cat": "noprop",
+      "steps": "15, 20, 25, 30, 35, 40, 35, 30, 25, 20, 15",
+      "hold": 5,
+      "max_c": 15
+    },
+    {
+      "id": "p3",
+      "name": "Маршевый: С винтом (20→80 Н)",
+      "mtype": "cruise",
+      "cat": "prop",
+      "steps": "20, 40, 60, 80, 60, 40, 20",
+      "hold": 7,
+      "max_c": 80
+    },
+    {
+      "id": "p4",
+      "name": "Маршевый: Без винта (5→30%)",
+      "mtype": "cruise",
+      "cat": "noprop",
+      "steps": "5, 10, 15, 20, 25, 30, 25, 20, 15, 10, 5",
+      "hold": 5,
+      "max_c": 15
+    }
+  ],
+  "tuning": {
+    "lift": {
+      "kp_up": 0.48,
+      "kp_dn": 0.52,
+      "ki_up": 0.42,
+      "ki_dn": 0.46,
+      "gas_min": 14,
+      "slew": 18,
+      "max_temp": 85,
+      "min_volt": 42
+    },
+    "cruise": {
+      "kp_up": 0.4,
+      "kp_dn": 0.45,
+      "ki_up": 0.34,
+      "ki_dn": 0.38,
+      "gas_min": 5,
+      "slew": 55,
+      "max_temp": 85,
+      "min_volt": 42
+    }
+  }
+}
