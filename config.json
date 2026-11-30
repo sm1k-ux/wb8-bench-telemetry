@@ -2,7 +2,7 @@
   "motors": [
     {
       "id": "TMotor__KV120_V120",
-      "name": "Взлётный: KV120 + V120",
+      "name": "Взлётный: T-Motor KV120 + V120",
       "mtype": "lift",
       "esc": 5
     },
@@ -49,6 +49,15 @@
       "steps": "5, 10, 15, 20, 25, 30, 25, 20, 15, 10, 5",
       "hold": 5,
       "max_c": 15
+    },
+    {
+      "id": "p_pid_dbg",
+      "name": "Отладка ПИД: Имитация датчиком (20→30 Н)",
+      "mtype": "lift",
+      "cat": "pid_debug",
+      "steps": "20, 30, 20",
+      "hold": 10,
+      "max_c": 30
     }
   ],
   "tuning": {
