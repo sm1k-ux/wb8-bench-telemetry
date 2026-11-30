@@ -183,7 +183,7 @@ async def ws_ep(ws: WebSocket):
         try:
             steps_arg = ",".join(str(x) for x in plan)
             mode_arg = "throttle" if (cat == "noprop" or m == "throttle") else "thrust"
-            cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f bench_test.py 2>/dev/null; pkill -9 -f thrust_test.py 2>/dev/null; pkill -9 -f prop_test.py 2>/dev/null; sleep 0.5; python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
+            cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f bench_test.py 2>/dev/null; pkill -9 -f thrust_test.py 2>/dev/null; pkill -9 -f prop_test.py 2>/dev/null; fuser -k /dev/ttyACM0 2>/dev/null; sleep 1.2; python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
             await ws.send_json({"log":f"Подключаюсь к WB8 ({cfg['ip']})..."})
             ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
             chan = ssh.get_transport().open_session(); chan.get_pty()
