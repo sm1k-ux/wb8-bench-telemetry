@@ -1,8 +1,8 @@
 import asyncio, csv, io, json, math, os, threading, webbrowser, paramiko, uvicorn
 from fastapi import FastAPI, WebSocket, UploadFile, File
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 
-app = FastAPI(); stop_flag = False; wb_chan = None
+app = FastAPI(); stop_flag = False; wb_chan = None; last_csv = {"name": "bench_log.csv", "txt": ""}
 os.makedirs("wb_logs", exist_ok=True)
 
 def parse_csv_data(txt, custom_steps=None):
@@ -45,9 +45,20 @@ async def st():
         except Exception: pass
     return {"ok": 1}
 
+@app.get("/download")
+async def download_csv():
+    if not last_csv["txt"]:
+        return Response(content="No log yet", status_code=404)
+    return Response(
+        content=last_csv["txt"].encode("utf-8"),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={last_csv['name']}"}
+    )
+
 @app.post("/csv")
 async def up_csv(file: UploadFile = File(...)):
     txt = (await file.read()).decode("utf-8", errors="ignore")
+    last_csv["name"], last_csv["txt"] = file.filename, txt
     return parse_csv_data(txt)
 
 @app.websocket("/ws")
@@ -78,6 +89,7 @@ async def ws_ep(ws: WebSocket):
                 await ws.send_json({"s":f"[SIM] Шаг {i+1}/{len(plan)} ({tgt:g} {'%' if m=='throttle' else 'Н'})","t":round(t,2),"tg":round(tn,1),"th":round(ct,2),"cu":round(cur,2),"rp":rpm,"vl":round(vlt,2),"tm":round(tmp,1),"ef":ef})
                 await asyncio.sleep(0.04)
         csv_txt = "Time_sec,Phase,Target_Thrust_N,Throttle_Pct,RPM,Voltage_V,Current_A,Thrust_N,Efficiency_g_W,Temp_C\n" + "\n".join(rows_buf)
+        last_csv["name"], last_csv["txt"] = f"sim_{m}.csv", csv_txt
         await ws.send_json({"done":1,"stop":stop_flag,"alarm":alarm_msg,"table":parse_csv_data(csv_txt, plan)["steps"]})
     else:
         ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
@@ -100,7 +112,9 @@ async def ws_ep(ws: WebSocket):
                 latest = max(files, key=lambda x: x.st_mtime).filename
                 lp = os.path.join("wb_logs", latest)
                 sftp.get(f"/root/bench_logs/{latest}", lp)
-                parsed = parse_csv_data(open(lp, encoding="utf-8", errors="ignore").read(), plan)
+                raw_txt = open(lp, encoding="utf-8", errors="ignore").read()
+                last_csv["name"], last_csv["txt"] = latest, raw_txt
+                parsed = parse_csv_data(raw_txt, plan)
                 await ws.send_json({"done":1,"stop":stop_flag,"full":parsed,"name":latest})
             else:
                 await ws.send_json({"done":1,"stop":stop_flag,"log":"CSV не найден в /root/bench_logs"})
