@@ -52,13 +52,25 @@ def parse_csv_data(txt, custom_steps=None):
         except Exception:
             continue
 
+    # Если установившихся ступеней меньше 2 (например, ручной/динамический тест) — группируем по зонам газа (шаг 10%)
+    if len(steps) < 2:
+        steps = {}
+        for i in range(len(ser["t"])):
+            g = ser["ga"].at(i) if hasattr(ser["ga"], "at") else ser["ga"][i]
+            if g >= 5.0:
+                bucket = int(g // 10) * 10
+                lbl = f"{bucket}–{bucket+10}"
+                st = steps.setdefault(("%", lbl), {"thr":[],"rpm":[],"cu":[],"vl":[],"ef":[],"th":[]})
+                st["thr"].append(g); st["rpm"].append(ser["rp"][i]); st["cu"].append(ser["cu"][i])
+                st["vl"].append(ser["vl"][i]); st["ef"].append(ser["ef"][i]); st["th"].append(ser["th"][i])
+
     s_list = []
-    for (u, k), v in sorted(steps.items()):
+    for (u, k), v in sorted(steps.items(), key=lambda x: str(x[0][1])) if any(isinstance(x[0][1], str) for x in steps.items()) else sorted(steps.items()):
         if v["thr"]:
             avg_c = sum(v["cu"])/len(v["cu"])
             avg_th = sum(v["th"])/len(v["th"])
             s_list.append({
-                "st": f"{k:g} {u}",
+                "st": f"{k} {u}" if isinstance(k, str) else f"{k:g} {u}",
                 "th": round(avg_th, 2),
                 "thr": round(sum(v["thr"])/len(v["thr"]), 1),
                 "rpm": int(sum(v["rpm"])/len(v["rpm"])),
