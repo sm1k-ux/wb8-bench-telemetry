@@ -195,20 +195,23 @@ async def ws_ep(ws: WebSocket):
             cmd = f"systemctl stop dronecan-bridge.service; pkill -9 -f '[b]ench_test.py' 2>/dev/null; pkill -9 -f '[t]hrust_test.py' 2>/dev/null; pkill -9 -f '[p]rop_test.py' 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 -u /root/prop_test.py --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
             await ws.send_json({"log":f"Подключаюсь к WB8 ({cfg['ip']})..."})
             ssh.connect(cfg["ip"], username="root", password=cfg["pwd"], timeout=5)
-            chan = ssh.get_transport().open_session(); chan.get_pty()
-            chan.exec_command(cmd)
+            stdin, stdout, stderr = ssh.exec_command(cmd)
+            chan = stdout.channel
             wb_chan = chan
             err_buf = []
             while not chan.exit_status_ready() or chan.recv_ready() or chan.recv_stderr_ready():
-                if chan.recv_ready():
-                    txt = chan.recv(1024).decode("utf-8", errors="ignore").strip()
-                    if txt: await ws.send_json({"log": txt.splitlines()[-1]})
-                if chan.recv_stderr_ready():
-                    et = chan.recv_stderr(1024).decode("utf-8", errors="ignore").strip()
-                    if et: err_buf.append(et)
-                await asyncio.sleep(0.08)
-            if chan.recv_exit_status() != 0 and err_buf:
-                await ws.send_json({"done":1,"stop":1,"log":"Ошибка на WB8: " + " | ".join(err_buf)[-180:]})
+                while chan.recv_ready():
+                    line = stdout.readline().strip()
+                    if line:
+                        await ws.send_json({"log": line})
+                while chan.recv_stderr_ready():
+                    eline = stderr.readline().strip()
+                    if eline:
+                        err_buf.append(eline)
+                await asyncio.sleep(0.05)
+            rc = chan.recv_exit_status()
+            if rc != 0 and err_buf:
+                await ws.send_json({"done":1,"stop":1,"log":"Ошибка на WB8: " + " | ".join(err_buf)[-200:]})
                 ssh.close(); return
             sftp = ssh.open_sftp()
             files = [f for f in sftp.listdir_attr("/root/bench_logs") if f.filename.endswith(".csv")]
