@@ -28,8 +28,8 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
   <select id="esc_idx" title="ID регулятора ESC"><option value="5">ESC ID: 5 (Node 6)</option><option value="7">ESC ID: 7</option><option value="4">ESC ID: 4</option><option value="8">ESC ID: 8</option></select>
   <button style="background:#0284c7;border:none" onclick="scanEsc()">🔍 Найти моторы</button>
 </span>
-<select id="motor_sel" title="Модель мотора" style="border-color:#a78bfa;color:#e2e8f0">
-  <option value="8017_KV120">Взлётный: 8017 KV120</option>
+<select id="motor_sel" title="Связка Мотор + ESC" style="border-color:#a78bfa;color:#e2e8f0">
+  <option value="8017_KV120_V120">Взлётный: KV120 + V120</option>
   <option value="Lift_Custom">Взлётный: Другой</option>
 </select>
 <select id="m" onchange="applyPreset()"><option value="thrust">Пресет: Лесенка тяги (20→80 Н)</option><option value="throttle">Пресет: Лесенка газа (20→100%)</option><option value="endurance">Пресет: Ресурс 40 Н</option><option value="custom">Своя программа теста</option></select>
@@ -134,26 +134,38 @@ async function scanEsc(){
   sel.innerHTML=res.escs.map(x=>`<option value="${x.idx}">ESC ID: ${x.idx} (${x.v})</option>`).join("");
   document.getElementById("st").innerText="Найдены регуляторы на шине: "+res.escs.map(x=>`ID ${x.idx} (${x.v})`).join(", ");
 }
-function applyMType(){
-  let mt=document.getElementById("mtype").value, ms=document.getElementById("motor_sel"), ei=document.getElementById("esc_idx");
+function syncProfileAndCat(){
+  let mt=document.getElementById("mtype").value, c=document.getElementById("cat").value;
+  let ms=document.getElementById("motor_sel"), ei=document.getElementById("esc_idx"), m=document.getElementById("m");
+  let si=document.getElementById("steps_in"), hi=document.getElementById("hold_in"), mc=document.getElementById("maxc_in");
   if(mt==="lift"){
-    ms.innerHTML='<option value="8017_KV120">Взлётный: 8017 KV120</option><option value="Lift_Custom">Взлётный: Другой</option>';
+    ms.innerHTML='<option value="8017_KV120_V120">Взлётный: KV120 + V120</option><option value="Lift_Custom">Взлётный: Другой</option>';
     if([...ei.options].some(o=>o.value==="5")) ei.value="5";
+    if(c==="noprop"){
+      m.value="throttle"; si.value="15, 20, 25, 30, 35, 40, 35, 30, 25, 20, 15"; hi.value="5"; mc.value="15";
+      document.getElementById("steps_lbl").innerText="Ступени газа (%):";
+      document.getElementById("st").innerText="Профиль ВЗЛЁТНЫЙ (KV120 + V120) | БЕЗ ВИНТА: старт с 15%, шаги 5%, рампа 18%/с.";
+    } else {
+      m.value="thrust"; si.value="20, 40, 60, 80, 100, 80, 60, 40, 20"; hi.value="7"; mc.value="100";
+      document.getElementById("steps_lbl").innerText="Ступени тяги (Н):";
+      document.getElementById("st").innerText="Профиль ВЗЛЁТНЫЙ (KV120 + V120) | С ВИНТОМ: ПИД KP=0.48/0.52, KI=0.42/0.46, лимит 100 А.";
+    }
   } else {
-    ms.innerHTML='<option value="280120">Маршевый: 280120</option><option value="140120">Маршевый: 140120</option><option value="Cruise_Custom">Маршевый: Другой</option>';
-    if([...ei.options].some(o=>o.value==="4")) ei.value="4";
+    ms.innerHTML='<option value="TMotor_KV170_M260">Маршевый: T-Motor KV170 + M260</option><option value="Cruise_Custom">Маршевый: Другой</option>';
+    if([...ei.options].some(o=>o.value==="8")) ei.value="8";
+    if(c==="noprop"){
+      m.value="throttle"; si.value="5, 10, 15, 20, 25, 30, 25, 20, 15, 10, 5"; hi.value="5"; mc.value="15";
+      document.getElementById("steps_lbl").innerText="Ступени газа (%):";
+      document.getElementById("st").innerText="Профиль МАРШЕВЫЙ (T-Motor KV170 + M260) | БЕЗ ВИНТА: старт с 5%, шаги 5% (ориг. thrust_test).";
+    } else {
+      m.value="thrust"; si.value="20, 40, 60, 80, 60, 40, 20"; hi.value="7"; mc.value="80";
+      document.getElementById("steps_lbl").innerText="Ступени тяги (Н):";
+      document.getElementById("st").innerText="Профиль МАРШЕВЫЙ (T-Motor KV170 + M260) | С ВИНТОМ: эталонный ПИД KP=0.40/0.45, KI=0.34/0.38.";
+    }
   }
 }
-function applyCat(){
-  let c=document.getElementById("cat").value, m=document.getElementById("m"), si=document.getElementById("steps_in"), hi=document.getElementById("hold_in"), mc=document.getElementById("maxc_in");
-  if(c==="noprop"){
-    m.value="throttle"; si.value="15, 25, 35, 45, 35, 25, 15"; hi.value="3"; mc.value="15";
-    document.getElementById("steps_lbl").innerText="Ступени газа (%):";document.getElementById("st").innerText="Режим БЕЗ ВИНТА: уставка строго в % газа (лимит тока 15 А).";
-  } else {
-    m.value="thrust"; si.value="20, 40, 60, 80, 60, 40, 20"; hi.value="7"; mc.value="80";
-    document.getElementById("steps_lbl").innerText="Ступени тяги (Н):";document.getElementById("st").innerText="Режим С ВИНТОМ: активна эталонная ПИД-регуляция по тяге (Н).";
-  }
-}
+function applyMType(){ syncProfileAndCat(); }
+function applyCat(){ syncProfileAndCat(); }
 function applyPreset(){let m=document.getElementById("m").value,si=document.getElementById("steps_in"),hi=document.getElementById("hold_in");if(m==="thrust"){si.value="20, 40, 60, 80, 60, 40, 20";hi.value="2";}else if(m==="throttle"){si.value="20, 40, 60, 80, 100, 60, 20";hi.value="2";}else if(m==="endurance"){si.value="40";hi.value="10";}}
 function setTblMode(m){
   tblMode=m;

@@ -204,7 +204,7 @@ async def ws_ep(ws: WebSocket):
             sftp_init.chmod("/root/run_bench.sh", 0o755)
             sftp_init.close()
 
-            cmd = f"/root/run_bench.sh --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
+            cmd = f"/root/run_bench.sh --profile {mtype} --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx}"
             print(">>> RUNNING CLEAN WRAPPER:", cmd, flush=True)
             stdin, stdout, stderr = ssh.exec_command(cmd)
             chan = stdout.channel
