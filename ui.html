@@ -21,7 +21,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
 <div class="top"><div class="grp"><strong style="font-size:17px">WB стенд</strong>
 <select id="mtype" onchange="applyMType()" style="border-color:#34d399;color:#34d399"><option value="cruise">Маршевый мотор</option><option value="lift" selected>Взлётный мотор</option></select>
 <select id="cat" onchange="applyCat()" style="border-color:#38bdf8;color:#38bdf8"><option value="prop">С винтом (ПИД тяги)</option><option value="noprop">Без винта (Холостой ход %)</option></select>
-<select id="src" onchange="togWb()"><option value="wb">Реальный WB8 (SSH)</option></select>
+<input type="hidden" id="src" value="wb">
 <span id="wb_cfg" style="display:none;gap:6px;align-items:center">
   <input id="ip" value="10.200.200.1" style="width:110px">
   <input id="pwd" type="password" value="wirenboard" style="width:90px">
