@@ -237,8 +237,8 @@ async def ws_manual(ws: WebSocket):
                 asyncio.create_task(run_wb_loop(msg))
             elif act == "cmd" and running:
                 try:
-                    k, v = msg.get("kind", "off"), float(msg.get("val", 0))
-                    ssh.exec_command(f"printf '{k}|{v}\n' > /tmp/wb_manual_cmd.txt")
+                    k, v, cap = msg.get("kind", "off"), float(msg.get("val", 0)), float(msg.get("cap", 95))
+                    ssh.exec_command(f"printf '{k}|{v}|{cap}\n' > /tmp/wb_manual_cmd.txt")
                 except Exception:
                     pass
             elif act == "disconnect":
