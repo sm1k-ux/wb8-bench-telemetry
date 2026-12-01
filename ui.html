@@ -455,12 +455,13 @@ function stepKLow(d){
 
 
 
+
 window.xmasPlaying = false;
 async function playJingleBells(){
   if(window.xmasPlaying){ window.xmasPlaying = false; return; }
   window.xmasPlaying = true;
   let btn = document.getElementById("xmas_btn");
-  if(btn) btn.innerText = "⏹ Стоп (играет...)";
+  if(btn) btn.innerText = "⏹ Стоп мелодию";
 
   if(typeof manArmed === "undefined" || !manArmed){
     toggleManConn();
@@ -473,42 +474,36 @@ async function playJingleBells(){
   }
   if(!window.xmasPlaying) return;
 
-  let ac = null;
-  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
-  const tone = (f, d) => {
-    if(!ac) return;
-    let o = ac.createOscillator(), g = ac.createGain();
-    o.type = "triangle"; o.frequency.value = f;
-    g.gain.setValueAtTime(0.08, ac.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d/1000);
-    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d/1000);
-  };
-
   let sw = document.getElementById("sw_thr");
   if(sw){ sw.checked = true; if(typeof updateSwitchStyles==="function") updateSwitchStyles(); }
-  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:25, cap:95, k_low:1.0}));
+  // База 35% газа: K=0.51 -> 18% (До), K=0.71 -> 25% (Ре), K=1.00 -> 35% (Ми), K=1.23 -> 43% (Фа), K=1.49 -> 52% (Соль)
+  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:35, cap:95, k_low:1.0}));
   await new Promise(r => setTimeout(r, 600));
 
+  // Мелодия куплета Jingle Bells (~10 сек) с артикуляцией между повторяющимися нотами
   const notes = [
-    [1.00, 329.6, 360], [1.00, 329.6, 360], [1.00, 329.6, 700],
-    [1.00, 329.6, 360], [1.00, 329.6, 360], [1.00, 329.6, 700],
-    [1.00, 329.6, 360], [1.36, 392.0, 360], [0.70, 261.6, 520], [0.85, 293.7, 240], [1.00, 329.6, 860],
-    [1.14, 349.2, 360], [1.14, 349.2, 360], [1.14, 349.2, 520], [1.14, 349.2, 240],
-    [1.14, 349.2, 360], [1.00, 329.6, 360], [1.00, 329.6, 360], [1.00, 329.6, 320],
-    [1.36, 392.0, 360], [1.36, 392.0, 360], [1.14, 349.2, 360], [0.85, 293.7, 360], [0.70, 261.6, 740]
+    [1.00, 290], [0.85, 70], [1.00, 290], [0.85, 70], [1.00, 620], [0.85, 80],
+    [1.00, 290], [0.85, 70], [1.00, 290], [0.85, 70], [1.00, 620], [0.85, 80],
+    [1.00, 340], [1.49, 360], [0.51, 500], [0.71, 240], [1.00, 860], [0.90, 80],
+    [1.23, 290], [1.10, 70], [1.23, 290], [1.10, 70], [1.23, 460], [1.10, 70], [1.23, 240], [1.10, 70],
+    [1.23, 290], [1.10, 70], [1.00, 290], [0.85, 70], [1.00, 290], [0.85, 70], [1.00, 290], [0.85, 70],
+    [1.49, 320], [1.35, 60], [1.49, 320], [1.23, 340], [0.71, 340], [0.51, 850]
   ];
-  for(let [kl, hz, ms] of notes){
+  for(let [kl, ms] of notes){
     if(!window.xmasPlaying) break;
     document.getElementById("k_low_in").value = kl.toFixed(2);
     saveCoax();
-    tone(hz, ms * 0.88);
     await new Promise(r => setTimeout(r, ms));
   }
+  // Возвращаем K=1.00 и останавливаем моторы
   document.getElementById("k_low_in").value = "1.00";
   saveCoax();
+  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"off", val:0, cap:95, k_low:1.0}));
+  if(sw){ sw.checked = false; if(typeof updateSwitchStyles==="function") updateSwitchStyles(); }
   window.xmasPlaying = false;
   if(btn) btn.innerText = "🎄 Jingle Bells (Полифония)";
 }
+
 
 
 

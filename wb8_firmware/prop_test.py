@@ -152,7 +152,7 @@ if args.max_gas > 0: GAS_MAX_PCT = args.max_gas
 MAX_TEMP_C = args.max_temp
 MIN_VOLTAGE_V = args.min_volt
 total_duration = (ARM_TIME + 3600.0 + COOLDOWN_TIME) if TEST_MODE == 'manual' else (ARM_TIME + (len(TARGET_STEPS) * STEP_DURATION) + COOLDOWN_TIME)
-if TEST_MODE == 'manual': MAX_SLEW_RATE = 20.0
+if TEST_MODE == 'manual': MAX_SLEW_RATE = 150.0
 
 
 
