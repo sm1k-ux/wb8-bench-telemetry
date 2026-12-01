@@ -26,7 +26,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
   <input id="ip" value="10.200.200.1" style="width:110px">
   <input id="pwd" type="password" value="wirenboard" style="width:90px">
   <select id="esc_idx" title="ID регулятора ESC"><option value="5">ESC ID: 5 (Node 6)</option><option value="7">ESC ID: 7</option><option value="4">ESC ID: 4</option><option value="8">ESC ID: 8</option></select>
-  <button style="background:#0284c7;border:none" onclick="scanEsc()">🔍 Найти моторы</button>
+  <button style="background:#0284c7;border:none" onclick="scanEsc()">🔍 Найти моторы</button><button id="rev_btn" hidden style="background:#334155;border:1px solid #475569;color:#e2e8f0;font-weight:700" onclick="toggleRev()" title="Переключение направления (только при остановленном моторе)">🔄 ПРЯМОЕ</button>
 </span>
 <select id="motor_sel" title="Модель мотора" style="border-color:#a78bfa;color:#e2e8f0">
   <option value="8017_KV120">Взлётный: 8017 KV120</option>
@@ -391,6 +391,9 @@ function globalStop(){
 function emergencyManStop(){document.getElementById("sw_thr").checked=false;document.getElementById("sw_pid").checked=false;onSliderMove("throttle",0);onSliderMove("thrust",0);updateSwitchStyles();sendManCmd();}
 function drawManChart(){let cv=document.getElementById("man_cv"),ctx=cv.getContext("2d");cv.width=cv.clientWidth||900;let w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);ctx.strokeStyle="#1e293b";for(let g=1;g<4;g++){let y=h*g/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}if(manPts.length<2)return;const plot=(fn,c)=>{ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();manPts.forEach((p,i)=>{let x=(i/(manPts.length-1))*w,y=h-Math.min(1,Math.max(0,fn(p)))*(h-14)-7;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});ctx.stroke();};plot(p=>p.th/100,"#38bdf8");plot(p=>p.ga/100,"#fb923c");plot(p=>p.rp/6000,"#a78bfa");}
 
+window.isRev = false;
+function toggleRev(){
+  if(typeof manArmed !== "undefined" && manArmed){ alert("Сначала отключи ручной пульт и останови мотор!"); return; }
   window.isRev = !window.isRev;
   let b = document.getElementById("rev_btn");
   b.innerText = window.isRev ? "🔄 РЕВЕРС" : "🔄 ПРЯМОЕ";
