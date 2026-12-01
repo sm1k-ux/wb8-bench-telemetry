@@ -91,6 +91,15 @@ ap.add_argument("--hold", type=float, default=STEP_DURATION)
 ap.add_argument("--max-curr", type=float, default=MAX_CURRENT_A)
 
 ap.add_argument("--esc-idx", type=int, default=ESC_INDEX)
+ap.add_argument("--kp-up", type=float, default=-1.0)
+ap.add_argument("--kp-dn", type=float, default=-1.0)
+ap.add_argument("--ki-up", type=float, default=-1.0)
+ap.add_argument("--ki-dn", type=float, default=-1.0)
+ap.add_argument("--gas-min", type=float, default=-1.0)
+ap.add_argument("--slew", type=float, default=-1.0)
+ap.add_argument("--max-temp", type=float, default=85.0)
+ap.add_argument("--max-gas", type=float, default=-1.0)
+ap.add_argument("--min-volt", type=float, default=42.0)
 
 args, _ = ap.parse_known_args()
 
@@ -106,7 +115,7 @@ ESC_INDEX = args.esc_idx
 
 if args.steps.strip():
 
-    TARGET_STEPS = tuple(float(x) for x in args.steps.split(",") if x.strip())
+    TARGET_STEPS = tuple(9999.0 if x.strip().upper() == "MAX" else float(x) for x in args.steps.split(",") if x.strip())
 
 if MOTOR_PROFILE == "cruise":
 
@@ -124,7 +133,23 @@ else:
 
     MAX_SLEW_RATE = 18.0 if TEST_MODE == "throttle" else 45.0
 
-total_duration = ARM_TIME + (len(TARGET_STEPS) * STEP_DURATION) + COOLDOWN_TIME
+if args.kp_up >= 0: KP_UP = args.kp_up
+if args.kp_dn >= 0: KP_DN = args.kp_dn
+if args.ki_up >= 0: KI_UP = args.ki_up
+if args.ki_dn >= 0: KI_DN = args.ki_dn
+if args.gas_min >= 0: GAS_MIN_PCT = args.gas_min
+if args.slew >= 0: MAX_SLEW_RATE = args.slew
+if TEST_MODE == "pid_debug":
+    if MOTOR_PROFILE != "lift":
+        raise RuntimeError("Режим pid_debug разрешён ТОЛЬКО для взлётного мотора (lift)!")
+    GAS_MIN_PCT = 15.0
+    GAS_MAX_PCT = 80.0
+    MAX_SLEW_RATE = 35.0
+if args.max_gas > 0: GAS_MAX_PCT = args.max_gas
+MAX_ESC_TEMP = args.max_temp
+MIN_VOLT_V = args.min_volt
+total_duration = (ARM_TIME + 3600.0 + COOLDOWN_TIME) if TEST_MODE == 'manual' else (ARM_TIME + (len(TARGET_STEPS) * STEP_DURATION) + COOLDOWN_TIME)
+if TEST_MODE == 'manual': MAX_SLEW_RATE = 20.0
 
 
 
@@ -455,6 +480,16 @@ try:
 
 
 
+            if TEST_MODE == "manual":
+                try:
+                    _mp = open("/tmp/wb_manual_cmd.txt").read().strip().split("|")
+                except Exception:
+                    _mp = ["off", "0"]
+                if len(_mp) >= 2 and _mp[0] == "thrust":
+                    target_thrust = float(_mp[1])
+                else:
+                    target_thrust = 0.0
+                    integral = 0.0
             err_val = target_thrust - filtered_thrust
 
             kp_cur = KP_UP if err_val >= 0 else KP_DN
@@ -467,7 +502,7 @@ try:
 
             if not (actual_pct >= GAS_MAX_PCT and err_val > 0):
 
-                integral += ki_cur * err_val * dt
+                if target_thrust < 9000.0: integral += ki_cur * err_val * dt
 
             integral = max(0.0, min(GAS_MAX_PCT - GAS_MIN_PCT, integral))
 
@@ -475,7 +510,38 @@ try:
 
             pid_out = GAS_MIN_PCT + (kp_cur * err_val) + integral
 
-            target_pct = max(0.0, min(GAS_MAX_PCT, target_thrust)) if TEST_MODE == "throttle" else max(GAS_MIN_PCT, min(GAS_MAX_PCT, pid_out))
+            if TEST_MODE == "manual":
+                try:
+                    m_parts = open("/tmp/wb_manual_cmd.txt").read().strip().split("|")
+                except Exception:
+                    m_parts = ["off", "0"]
+                m_kind = m_parts.pop(0) if m_parts else "off"
+                m_val = float(m_parts.pop(0)) if m_parts else 0.0
+                if m_kind == "throttle" and m_val > 0.0:
+                    target_thrust = m_val
+                    target_pct = max(0.0, min(GAS_MAX_PCT, m_val))
+                elif m_kind == "thrust" and m_val > 0.5:
+                    target_thrust = m_val
+                    target_pct = max(GAS_MIN_PCT, min(GAS_MAX_PCT, pid_out))
+                else:
+                    target_thrust = 0.0
+                    integral = 0.0
+                    target_pct = 0.0
+                    actual_pct = 0.0
+            elif TEST_MODE == "pid_debug":
+                if -10.0 <= filtered_thrust <= 10.0:
+                    integral = 0.0
+                    target_pct = 15.0
+                else:
+                    target_pct = max(15.0, min(80.0, pid_out))
+            elif TEST_MODE == "throttle":
+                target_pct = max(0.0, min(GAS_MAX_PCT, target_thrust))
+            else:
+                if target_thrust >= 9000.0:
+                    max_lim = args.max_gas if args.max_gas > 0 else 100.0
+                    target_pct = max_lim
+                else:
+                    target_pct = max(GAS_MIN_PCT, min(GAS_MAX_PCT, pid_out))
 
 
 
@@ -533,6 +599,28 @@ try:
 
 
 
+    if abort_reason:
+        print(f"ALARM_COOLDOWN ({abort_reason}): 30% -> 0% за 10 сек...", flush=True)
+        cd_sec = 10.0
+        cd_start = min(30.0, actual_pct)
+        t_cd0 = time.monotonic()
+        while (time.monotonic() - t_cd0) < cd_sec:
+            rem = max(0.0, 1.0 - ((time.monotonic() - t_cd0) / cd_sec))
+            actual_pct = cd_start * rem
+            cmds = list((0,) * (ESC_INDEX + 1))
+            cmds[ESC_INDEX] = int(round((actual_pct / 100.0) * 8191.0))
+            try:
+                node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=1))
+                node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
+            except Exception:
+                pass
+            t_now = elapsed + (time.monotonic() - t_cd0)
+            print(f"LIVE|{t_now:.2f}|0.00|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{int(esc_rpm)}|{esc_volt:.2f}|{esc_temp:.1f}|0.00", flush=True)
+            try:
+                writer.writerow([f"{t_now:.2f}", "ALARM_COOLDOWN", "0.0", f"{actual_pct:.1f}", int(esc_rpm), f"{esc_volt:.2f}", f"{esc_curr:.2f}", f"{filtered_thrust:.2f}", "0.0", f"{esc_temp:.1f}", "0.00"])
+            except Exception:
+                pass
+            safe_spin(1.0 / CMD_HZ)
     print("Boevoy test s vintom uspeshno zavershen!")
 
 
@@ -542,8 +630,49 @@ except KeyboardInterrupt:
     print("\n[!] Ostanovleno polzovatelem (Ctrl+C)!")
 
 except RuntimeError as err:
+    cd_sec = 10.0
+    cd_start = min(30.0, actual_pct)
+    t_cd0 = time.monotonic()
+    while (time.monotonic() - t_cd0) < cd_sec:
+        rem = max(0.0, 1.0 - ((time.monotonic() - t_cd0) / cd_sec))
+        actual_pct = cd_start * rem
+        cmds = list((0,) * (ESC_INDEX + 1))
+        cmds[ESC_INDEX] = int(round((actual_pct / 100.0) * 8191.0))
+        try:
+            node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=1))
+            node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
+        except Exception:
+            pass
+        t_now = time.monotonic() - t0
+        print(f"LIVE|{t_now:.2f}|0.00|{filtered_thrust:.2f}|{curr_val:.2f}|{actual_pct:.1f}|{int(rpm_val)}|{volt_val:.2f}|{temp_val:.1f}|0.00", flush=True)
+        try:
+            csv_writer.writerow([f"{t_now:.2f}", "ALARM_COOLDOWN", "0.0", f"{actual_pct:.1f}", int(rpm_val), f"{volt_val:.2f}", f"{curr_val:.2f}", f"{filtered_thrust:.2f}", "0.0", f"{temp_val:.1f}", "0.00"])
+        except Exception:
+            pass
+        safe_spin(1.0 / CMD_HZ)
 
-    print(f"\n[!] AVARIYNAYA OSTANOVKA: {err}")
+    print(f"\n[!] AVARIYNAYA OSTANOVKA: {err}", flush=True)
+    cd_sec = 10.0
+    cd_start = min(30.0, actual_pct)
+    t_cd0 = time.monotonic()
+    while (time.monotonic() - t_cd0) < cd_sec:
+        rem = max(0.0, 1.0 - ((time.monotonic() - t_cd0) / cd_sec))
+        actual_pct = cd_start * rem
+        raw_val = int(round((actual_pct / 100.0) * 8191.0))
+        cmds = [0] * (ESC_INDEX + 1)
+        cmds[ESC_INDEX] = raw_val
+        try:
+            node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=1))
+            node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
+        except Exception:
+            pass
+        t_now = time.monotonic() - t0
+        print(f"LIVE|{t_now:.2f}|0.00|{filtered_thrust:.2f}|{curr_val:.2f}|{actual_pct:.1f}|{int(rpm_val)}|{volt_val:.2f}|{temp_val:.1f}|0.00", flush=True)
+        try:
+            csv_writer.writerow([f"{t_now:.2f}", "ALARM_COOLDOWN", "0.0", f"{actual_pct:.1f}", int(rpm_val), f"{volt_val:.2f}", f"{curr_val:.2f}", f"{filtered_thrust:.2f}", "0.0", f"{temp_val:.1f}", "0.00"])
+        except Exception:
+            pass
+        safe_spin(1.0 / CMD_HZ)
 
 finally:
 
