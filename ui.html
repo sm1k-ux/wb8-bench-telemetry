@@ -459,6 +459,7 @@ function stepKLow(d){
 
 
 
+
 window.xmasPlaying = false;
 async function playJingleBells(){
   if(window.xmasPlaying){ window.xmasPlaying = false; return; }
@@ -473,18 +474,20 @@ async function playJingleBells(){
       let st = (document.getElementById("man_st")?.innerText || "");
       if(st.includes("PID_RUN")) break;
     }
-    await new Promise(r => setTimeout(r, 200));
   }
   if(!window.xmasPlaying) return;
 
   let sw = document.getElementById("sw_thr");
   if(sw){ sw.checked = true; if(typeof updateSwitchStyles==="function") updateSwitchStyles(); }
 
-  // Строгий музыкальный строй (шаг полутона = 1.05946)
-  const G2=16.0, C3=20.0, F3=26.7, G3=30.0;
-  const C4=32.0, D4=35.9, E4=40.3, F4=42.7, G4=47.9, A4=53.8, C5=64.0, REST=13.0;
+  // 1. Сначала даём обоим моторам 1.2 сек уверенно раскрутиться до 25% перед началом мелодии!
+  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:25, cap:95, k_low:1.0}));
+  await new Promise(r => setTimeout(r, 1200));
 
-  // [верх_бас%, низ_мелодия%, длительность_мс] — чёткая артикуляция + независимый бас
+  // 2. Строгий 12-тоновый строй по реальным RPM без винта (C4=30%, D4=33.7%, E4=37.8%, F4=40.0%, G4=44.9%, A4=50.4%, C5=60.0%)
+  const G2=18.0, C3=22.5, F3=26.7, G3=30.0;
+  const C4=30.0, D4=33.7, E4=37.8, F4=40.0, G4=44.9, A4=50.4, C5=60.0, REST=16.0;
+
   const verse1 = [
     [C3, E4, 240], [C3, REST, 100], [C3, E4, 240], [C3, REST, 100], [G2, E4, 560], [G2, REST, 120],
     [C3, E4, 240], [C3, REST, 100], [C3, E4, 240], [C3, REST, 100], [G2, E4, 560], [G2, REST, 120],
@@ -523,6 +526,7 @@ async function playJingleBells(){
   window.xmasPlaying = false;
   if(btn) btn.innerText = "🎄 Jingle Bells (Полифония)";
 }
+
 
 
 
