@@ -460,6 +460,7 @@ function stepKLow(d){
 
 
 
+
 window.xmasPlaying = false;
 async function playJingleBells(){
   if(window.xmasPlaying){ window.xmasPlaying = false; return; }
@@ -467,6 +468,7 @@ async function playJingleBells(){
   let btn = document.getElementById("xmas_btn");
   if(btn) btn.innerText = "⏹ Стоп (полифония)";
 
+  // 1. Железобетонное армирование с запасом 6.5 сек (чтобы оба V120 точно проснулись без ошибки)
   if(typeof manArmed === "undefined" || !manArmed){
     toggleManConn();
     for(let w=0; w<90; w++){
@@ -474,49 +476,38 @@ async function playJingleBells(){
       let st = (document.getElementById("man_st")?.innerText || "");
       if(st.includes("PID_RUN")) break;
     }
+    await new Promise(r => setTimeout(r, 2500));
   }
   if(!window.xmasPlaying) return;
 
   let sw = document.getElementById("sw_thr");
   if(sw){ sw.checked = true; if(typeof updateSwitchStyles==="function") updateSwitchStyles(); }
 
-  // 1. Сначала даём обоим моторам 1.2 сек уверенно раскрутиться до 25% перед началом мелодии!
-  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:25, cap:95, k_low:1.0}));
-  await new Promise(r => setTimeout(r, 1200));
+  // 2. Плавный старт обоих роторов до 22% (1.8 сек)
+  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:22, cap:95, k_low:1.0}));
+  await new Promise(r => setTimeout(r, 1800));
 
-  // 2. Строгий 12-тоновый строй по реальным RPM без винта (C4=30%, D4=33.7%, E4=37.8%, F4=40.0%, G4=44.9%, A4=50.4%, C5=60.0%)
-  const G2=18.0, C3=22.5, F3=26.7, G3=30.0;
-  const C4=30.0, D4=33.7, E4=37.8, F4=40.0, G4=44.9, A4=50.4, C5=60.0, REST=16.0;
+  // 3. Строгий строй (активный тормоз 0% на коротких паузах для чёткой атаки нот!)
+  const G2=18.0, C3=22.0, F3=26.0, G3=29.0;
+  const C4=28.0, D4=31.5, E4=35.4, F4=37.5, G4=42.1, A4=47.2, C5=56.0, CUT=0.0;
 
-  const verse1 = [
-    [C3, E4, 240], [C3, REST, 100], [C3, E4, 240], [C3, REST, 100], [G2, E4, 560], [G2, REST, 120],
-    [C3, E4, 240], [C3, REST, 100], [C3, E4, 240], [C3, REST, 100], [G2, E4, 560], [G2, REST, 120],
-    [C3, E4, 280], [G3, G4, 300], [C3, C4, 460], [G2, D4, 220], [C3, E4, 780], [C3, REST, 120],
-    [F3, F4, 240], [F3, REST, 100], [F3, F4, 240], [F3, REST, 100], [F3, F4, 420], [F3, REST, 90], [F3, F4, 210], [F3, REST, 90],
-    [C3, F4, 240], [C3, REST, 100], [C3, E4, 240], [C3, REST, 100], [G2, E4, 230], [G2, REST, 90], [G2, E4, 230], [G2, REST, 90],
-    [G3, E4, 260], [G3, REST, 90], [G3, D4, 260], [G3, REST, 90], [G3, D4, 260], [G3, E4, 280], [G2, D4, 520], [G3, G4, 560], [G3, REST, 120]
+  const verse = [
+    [C3, E4, 240], [C3, CUT, 75], [C3, E4, 240], [C3, CUT, 75], [G2, E4, 520], [G2, CUT, 90],
+    [C3, E4, 240], [C3, CUT, 75], [C3, E4, 240], [C3, CUT, 75], [G2, E4, 520], [G2, CUT, 90],
+    [C3, E4, 260], [G3, G4, 280], [C3, C4, 420], [G2, D4, 200], [C3, E4, 720], [C3, CUT, 90],
+    [F3, F4, 240], [F3, CUT, 75], [F3, F4, 240], [F3, CUT, 75], [F3, F4, 400], [F3, CUT, 70], [F3, F4, 200], [F3, CUT, 70],
+    [C3, F4, 240], [C3, CUT, 75], [C3, E4, 240], [C3, CUT, 75], [G2, E4, 220], [G2, CUT, 70], [G2, E4, 220], [G2, CUT, 70],
+    [G3, G4, 260], [G3, CUT, 80], [G3, G4, 260], [F3, F4, 280], [G2, D4, 280], [C3, C4, 650], [C3, CUT, 90],
+    [C3, E4, 200], [G3, G4, 200], [F3, A4, 220], [C3, C5, 950]
   ];
 
-  const verse2 = [
-    [C3, E4, 240], [C3, REST, 100], [C3, E4, 240], [C3, REST, 100], [G2, E4, 560], [G2, REST, 120],
-    [C3, E4, 240], [C3, REST, 100], [C3, E4, 240], [C3, REST, 100], [G2, E4, 560], [G2, REST, 120],
-    [C3, E4, 280], [G3, G4, 300], [C3, C4, 460], [G2, D4, 220], [C3, E4, 780], [C3, REST, 120],
-    [F3, F4, 240], [F3, REST, 100], [F3, F4, 240], [F3, REST, 100], [F3, F4, 420], [F3, REST, 90], [F3, F4, 210], [F3, REST, 90],
-    [C3, F4, 240], [C3, REST, 100], [C3, E4, 240], [C3, REST, 100], [G2, E4, 230], [G2, REST, 90], [G2, E4, 230], [G2, REST, 90],
-    [G3, G4, 270], [G3, REST, 100], [G3, G4, 270], [F3, F4, 290], [G2, D4, 290], [C3, C4, 620], [C3, REST, 100],
-    [C3, E4, 220], [G3, G4, 220], [F3, A4, 240], [C3, C5, 920]
-  ];
-
-  const fullScore = [...verse1, ...verse2];
-  const SPEED = 1.2;
-
-  for(let [topPct, lowPct, ms] of fullScore){
+  for(let [topPct, lowPct, ms] of verse){
     if(!window.xmasPlaying) break;
     let kl = +(lowPct / topPct).toFixed(3);
     document.getElementById("k_low_in").value = kl.toFixed(2);
     if(document.getElementById("man_kl_val")) document.getElementById("man_kl_val").innerText = kl.toFixed(2);
     if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:topPct, cap:95, k_low:kl}));
-    await new Promise(r => setTimeout(r, Math.round(ms / SPEED)));
+    await new Promise(r => setTimeout(r, ms));
   }
 
   document.getElementById("k_low_in").value = "1.00";
@@ -526,6 +517,7 @@ async function playJingleBells(){
   window.xmasPlaying = false;
   if(btn) btn.innerText = "🎄 Jingle Bells (Полифония)";
 }
+
 
 
 
