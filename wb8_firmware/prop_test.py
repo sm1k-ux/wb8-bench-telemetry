@@ -516,7 +516,7 @@ try:
                 m_val = float(m_parts.pop(0)) if m_parts else 0.0
                 _m_cap = float(m_parts.pop(0)) if m_parts else 95.0
                 if m_parts:
-                    try: K_LOW = max(0.5, min(1.5, float(m_parts.pop(0))))
+                    try: K_LOW = max(0.3, min(4.0, float(m_parts.pop(0))))
                     except Exception: pass
                 if m_kind == "throttle" and m_val > 0.0:
                     target_thrust = m_val
