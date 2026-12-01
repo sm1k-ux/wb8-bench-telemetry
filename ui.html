@@ -457,6 +457,7 @@ function stepKLow(d){
 
 
 
+
 window.xmasPlaying = false;
 async function playJingleBells(){
   if(window.xmasPlaying){ window.xmasPlaying = false; return; }
@@ -478,26 +479,36 @@ async function playJingleBells(){
   let sw = document.getElementById("sw_thr");
   if(sw){ sw.checked = true; if(typeof updateSwitchStyles==="function") updateSwitchStyles(); }
 
-  // Точные музыкальные частоты в % газа (диапазон 20..76%):
-  // Бас (верхний мотор): C3=22%, G2=18%, F3=29%, G3=33%
-  // Мелодия (нижний мотор): C4=38%, D4=42.7%, E4=47.9%, F4=50.7%, G4=56.9%
-  const C3=22, G2=18, F3=29, G3=33;
-  const C4=38.0, D4=42.7, E4=47.9, F4=50.7, G4=56.9;
+  const C3=22, G2=18, F3=29, G3=33, A3=37;
+  const C4=38.0, D4=42.7, E4=47.9, F4=50.7, G4=56.9, A4=63.8, C5=76.0;
 
-  // [верх_бас%, низ_мелодия%, мс] — настоящая 2-голосная полифония куплета (~10.5 сек)
-  const score = [
+  // Первый куплет (окончание на Соль)
+  const verse1 = [
     [C3, E4, 300], [C3, 20, 60], [C3, E4, 300], [C3, 20, 60], [G2, E4, 640], [G2, 20, 80],
     [C3, E4, 300], [C3, 20, 60], [C3, E4, 300], [C3, 20, 60], [G2, E4, 640], [G2, 20, 80],
     [C3, E4, 340], [G3, G4, 360], [C3, C4, 520], [G2, D4, 240], [C3, E4, 880], [C3, 20, 80],
     [F3, F4, 300], [F3, 20, 60], [F3, F4, 300], [F3, 20, 60], [F3, F4, 480], [F3, 20, 60], [F3, F4, 240], [F3, 20, 60],
     [C3, F4, 300], [C3, 20, 60], [C3, E4, 300], [C3, 20, 60], [G2, E4, 300], [G2, 20, 60], [G2, E4, 300], [G2, 20, 60],
-    [G3, G4, 330], [G3, 20, 60], [G3, G4, 330], [F3, F4, 350], [G2, D4, 350], [C3, C4, 900]
+    [G3, E4, 320], [G3, 20, 60], [G3, D4, 320], [G3, 20, 60], [G3, D4, 320], [G3, E4, 320], [G2, D4, 580], [G3, G4, 620]
   ];
 
-  for(let [topPct, lowPct, ms] of score){
+  // Второй куплет + торжественная концовка (с выходом на верхнюю До C5!)
+  const verse2 = [
+    [C3, E4, 300], [C3, 20, 60], [C3, E4, 300], [C3, 20, 60], [G2, E4, 640], [G2, 20, 80],
+    [C3, E4, 300], [C3, 20, 60], [C3, E4, 300], [C3, 20, 60], [G2, E4, 640], [G2, 20, 80],
+    [C3, E4, 340], [G3, G4, 360], [C3, C4, 520], [G2, D4, 240], [C3, E4, 880], [C3, 20, 80],
+    [F3, F4, 300], [F3, 20, 60], [F3, F4, 300], [F3, 20, 60], [F3, F4, 480], [F3, 20, 60], [F3, F4, 240], [F3, 20, 60],
+    [C3, F4, 300], [C3, 20, 60], [C3, E4, 300], [C3, 20, 60], [G2, E4, 300], [G2, 20, 60], [G2, E4, 300], [G2, 20, 60],
+    [G3, G4, 330], [G3, 20, 60], [G3, G4, 330], [F3, F4, 350], [G2, D4, 350], [C3, C4, 680],
+    [C3, E4, 260], [G3, G4, 260], [A3, A4, 280], [G3, C5, 950]
+  ];
+
+  const fullScore = [...verse1, ...verse2];
+  const SPEED = 1.2; // Скорость x1.2 (на 20% быстрее и энергичнее)
+
+  for(let [topPct, lowPct, ms] of fullScore){
     if(!window.xmasPlaying) break;
     let kl = Math.max(0.50, Math.min(1.50, lowPct / topPct));
-    // Если lowPct выше 1.5*topPct, поднимаем topPct чуть выше чтобы уложиться в K<=1.50
     if(lowPct / topPct > 1.50){
       topPct = +(lowPct / 1.48).toFixed(1);
       kl = 1.48;
@@ -505,10 +516,9 @@ async function playJingleBells(){
     document.getElementById("k_low_in").value = kl.toFixed(2);
     if(document.getElementById("man_kl_val")) document.getElementById("man_kl_val").innerText = kl.toFixed(2);
     if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:topPct, cap:95, k_low:kl}));
-    await new Promise(r => setTimeout(r, ms));
+    await new Promise(r => setTimeout(r, Math.round(ms / SPEED)));
   }
 
-  // Возврат в 1.00 и автостоп обоих моторов
   document.getElementById("k_low_in").value = "1.00";
   saveCoax();
   if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"off", val:0, cap:95, k_low:1.0}));
@@ -516,6 +526,7 @@ async function playJingleBells(){
   window.xmasPlaying = false;
   if(btn) btn.innerText = "🎄 Jingle Bells (Полифония)";
 }
+
 
 
 
