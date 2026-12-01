@@ -280,7 +280,7 @@ esc_temp = 0.0
 
 def on_status(event):
 
-    global abort_reason, esc_rpm, esc_volt, esc_curr, esc_temp
+    global abort_reason, esc_rpm, esc_volt, esc_curr, esc_temp, last_t
 
     m = event.message
 
@@ -313,6 +313,7 @@ def on_status(event):
 
 
 def maybe_log():
+    global last_t
 
     global last_log_time, last_print
 
