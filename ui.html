@@ -346,6 +346,7 @@ async function upCsv(inp){if(!inp.files.length)return;let fd=new FormData();fd.a
   <span id="man_kl_val" style="color:#fbbf24;font-size:16px;font-weight:800;min-width:44px;text-align:center">1.00</span>
   <button type="button" onclick="stepKLow(0.01)" style="background:#334155;border:1px solid #475569;padding:4px 10px;font-weight:700">+0.01</button>
   <button type="button" onclick="document.getElementById('k_low_in').value='1.00';saveCoax()" style="background:#1e293b;border:1px solid #334155;padding:4px 8px;font-size:12px">Сброс 1.00</button>
+  <button type="button" id="xmas_btn" onclick="playJingleBells()" style="background:#15803d;border:1px solid #22c55e;padding:4px 10px;font-weight:700">🎄 Jingle Bells (Полифония)</button>
   <span style="margin-left:auto;font-size:11px;color:#94a3b8">Легенда графика: <b style="color:#38bdf8">━ Тяга</b> | <b style="color:#22c55e">━ КПД (г/Вт)</b> | <b style="color:#fb923c">━ Газ%</b> | <b style="color:#a78bfa">━ RPM1 / ┄ RPM2</b> | <b style="color:#facc15">━ I1 / ┄ I2</b></span>
 </div>
 <canvas id="man_cv" height="170" style="width:100%;display:block"></canvas></div>
@@ -450,4 +451,52 @@ function stepKLow(d){
   inp.value = nv.toFixed(2);
   saveCoax();
 }window.addEventListener("DOMContentLoaded",()=>{if(localStorage.getItem("wb_e2"))document.getElementById("esc2_idx").value=localStorage.getItem("wb_e2");if(localStorage.getItem("wb_kl"))document.getElementById("k_low_in").value=localStorage.getItem("wb_kl");});
+
+window.xmasPlaying = false;
+async function playJingleBells(){
+  if(window.xmasPlaying){ window.xmasPlaying = false; return; }
+  if(!manArmed){ alert("Сначала подключи и заармируй стенд в Ручном пульте (без винтов!)"); return; }
+  window.xmasPlaying = true;
+  let btn = document.getElementById("xmas_btn");
+  if(btn) btn.innerText = "⏹ Стоп мелодию";
+  let ac = null;
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
+  const tone = (f, d) => {
+    if(!ac) return;
+    let o = ac.createOscillator(), g = ac.createGain();
+    o.type = "triangle"; o.frequency.value = f;
+    g.gain.setValueAtTime(0.08, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d/1000);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d/1000);
+  };
+  document.getElementById("sw_thr").checked = true;
+  document.getElementById("sw_pid").checked = false;
+  updateSwitchStyles();
+  document.getElementById("man_thr").value = 22;
+  document.getElementById("man_thr_v").innerText = "22";
+  sendManCmd("throttle", 22);
+  await new Promise(r => setTimeout(r, 600));
+
+  // Ноты Jingle Bells через коэффициент K_low (E=1.00, G=1.19, C=0.80, D=0.90, F=1.06)
+  const notes = [
+    [1.00, 329.6, 260], [1.00, 329.6, 260], [1.00, 329.6, 520],
+    [1.00, 329.6, 260], [1.00, 329.6, 260], [1.00, 329.6, 520],
+    [1.00, 329.6, 260], [1.19, 392.0, 260], [0.80, 261.6, 360], [0.90, 293.7, 180], [1.00, 329.6, 750],
+    [1.06, 349.2, 260], [1.06, 349.2, 260], [1.06, 349.2, 360], [1.06, 349.2, 180],
+    [1.06, 349.2, 260], [1.00, 329.6, 260], [1.00, 329.6, 260], [1.00, 329.6, 260],
+    [1.19, 392.0, 260], [1.19, 392.0, 260], [1.06, 349.2, 260], [0.90, 293.7, 260], [0.80, 261.6, 800]
+  ];
+  for(let [kl, hz, ms] of notes){
+    if(!window.xmasPlaying) break;
+    document.getElementById("k_low_in").value = kl.toFixed(2);
+    saveCoax();
+    tone(hz, ms * 0.9);
+    await new Promise(r => setTimeout(r, ms));
+  }
+  document.getElementById("k_low_in").value = "1.00";
+  saveCoax();
+  window.xmasPlaying = false;
+  if(btn) btn.innerText = "🎄 Jingle Bells (Полифония)";
+}
+
 </script></body></html>
