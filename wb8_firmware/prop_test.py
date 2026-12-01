@@ -623,96 +623,29 @@ try:
             safe_spin(1.0 / CMD_HZ)
     print("Boevoy test s vintom uspeshno zavershen!")
 
-
-
 except KeyboardInterrupt:
-
     print("\n[!] Ostanovleno polzovatelem (Ctrl+C)!")
-
 except RuntimeError as err:
-    cd_sec = 10.0
-    cd_start = min(30.0, actual_pct)
-    t_cd0 = time.monotonic()
-    while (time.monotonic() - t_cd0) < cd_sec:
-        rem = max(0.0, 1.0 - ((time.monotonic() - t_cd0) / cd_sec))
-        actual_pct = cd_start * rem
-        cmds = list((0,) * (ESC_INDEX + 1))
-        cmds[ESC_INDEX] = int(round((actual_pct / 100.0) * 8191.0))
-        try:
-            node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=1))
-            node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
-        except Exception:
-            pass
-        t_now = time.monotonic() - t0
-        print(f"LIVE|{t_now:.2f}|0.00|{filtered_thrust:.2f}|{curr_val:.2f}|{actual_pct:.1f}|{int(rpm_val)}|{volt_val:.2f}|{temp_val:.1f}|0.00", flush=True)
-        try:
-            csv_writer.writerow([f"{t_now:.2f}", "ALARM_COOLDOWN", "0.0", f"{actual_pct:.1f}", int(rpm_val), f"{volt_val:.2f}", f"{curr_val:.2f}", f"{filtered_thrust:.2f}", "0.0", f"{temp_val:.1f}", "0.00"])
-        except Exception:
-            pass
+    print(f"\n[!] AVARIYNAYA OSTANOVKA ({err}): 30% -> 0% за 10 сек...", flush=True)
+    cd_start, t_cd0 = min(30.0, actual_pct), time.monotonic()
+    while (time.monotonic() - t_cd0) < 10.0:
+        actual_pct = cd_start * max(0.0, 1.0 - ((time.monotonic() - t_cd0) / 10.0))
+        send_throttle_pct(actual_pct)
+        t_now = (time.time() - t_start) if "t_start" in globals() else (time.monotonic() - t_cd0)
+        print(f"LIVE|{t_now:.2f}|0.00|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{int(esc_rpm)}|{esc_volt:.2f}|{esc_temp:.1f}|0.00", flush=True)
+        try: writer.writerow([f"{t_now:.2f}", "ALARM_COOLDOWN", "0.0", f"{actual_pct:.1f}", int(esc_rpm), f"{esc_volt:.2f}", f"{esc_curr:.2f}", f"{filtered_thrust:.2f}", "0.0", f"{esc_temp:.1f}", "0.00"])
+        except Exception: pass
         safe_spin(1.0 / CMD_HZ)
-
-    print(f"\n[!] AVARIYNAYA OSTANOVKA: {err}", flush=True)
-    cd_sec = 10.0
-    cd_start = min(30.0, actual_pct)
-    t_cd0 = time.monotonic()
-    while (time.monotonic() - t_cd0) < cd_sec:
-        rem = max(0.0, 1.0 - ((time.monotonic() - t_cd0) / cd_sec))
-        actual_pct = cd_start * rem
-        raw_val = int(round((actual_pct / 100.0) * 8191.0))
-        cmds = [0] * (ESC_INDEX + 1)
-        cmds[ESC_INDEX] = raw_val
-        try:
-            node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=1))
-            node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
-        except Exception:
-            pass
-        t_now = time.monotonic() - t0
-        print(f"LIVE|{t_now:.2f}|0.00|{filtered_thrust:.2f}|{curr_val:.2f}|{actual_pct:.1f}|{int(rpm_val)}|{volt_val:.2f}|{temp_val:.1f}|0.00", flush=True)
-        try:
-            csv_writer.writerow([f"{t_now:.2f}", "ALARM_COOLDOWN", "0.0", f"{actual_pct:.1f}", int(rpm_val), f"{volt_val:.2f}", f"{curr_val:.2f}", f"{filtered_thrust:.2f}", "0.0", f"{temp_val:.1f}", "0.00"])
-        except Exception:
-            pass
-        safe_spin(1.0 / CMD_HZ)
-
 finally:
-
     print("Vyklyuchenie motora i snyatie armirovaniya...")
-
     for _ in range(30):
-
         try:
-
             node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=0))
-
-            cmds = list((0,) * (ESC_INDEX + 1))
-
-            node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
-
-        except Exception:
-
-            pass
-
+            node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=list((0,) * (ESC_INDEX + 1))))
+        except Exception: pass
         safe_spin(0.02)
-
-    mq.publish("/devices/stand_tare/controls/rpm", "0")
-
-    mq.publish("/devices/dronecan_18_dronecan/controls/rpm", "0")
-
-    mq.publish("/devices/dronecan_18_a3b_v2_5_1_7382/controls/rpm", "0")
-
-    mq.publish("/devices/dronecan_18_node_18/controls/rpm", "0")
-
-    mq.loop_stop()
-
-    csv_file.close()
-
-    try:
-
-        node.close()
-
-    except Exception:
-
-        pass
-
+    for t in ("/devices/stand_tare/controls/rpm", "/devices/dronecan_18_dronecan/controls/rpm", "/devices/dronecan_18_a3b_v2_5_1_7382/controls/rpm", "/devices/dronecan_18_node_18/controls/rpm"): mq.publish(t, "0")
+    mq.loop_stop(); csv_file.close()
+    try: node.close()
+    except Exception: pass
     print("Gotovo:", file_only)
-
