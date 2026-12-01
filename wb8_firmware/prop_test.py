@@ -264,6 +264,7 @@ last_print = 0.0
 last_log_time = 0.0
 
 abort_reason = None
+last_t = 0.0
 
 
 
@@ -363,6 +364,7 @@ def maybe_log():
 
             print(f"Ost:{rem:2d}s | {phase} | Tsel:{target_thrust:5.1f} Fakt:{filtered_thrust:5.1f} | Gaz:{actual_pct:4.1f}% | {esc_rpm:5d} RPM | {eff_g_w:.3f} g/W")
 
+            last_t = elapsed
             print(f"LIVE|{elapsed:.2f}|{target_thrust:.2f}|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{esc_rpm}|{esc_volt:.2f}|{esc_temp:.1f}|{eff_g_w:.2f}", flush=True)
 
 
@@ -614,7 +616,7 @@ try:
                 node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
             except Exception:
                 pass
-            t_now = (elapsed if "elapsed" in dir() else 0.0) + (time.monotonic() - t_cd0)
+            t_now = last_t + (time.monotonic() - t_cd0)
             print(f"LIVE|{t_now:.2f}|0.00|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{int(esc_rpm)}|{esc_volt:.2f}|{esc_temp:.1f}|0.00", flush=True)
             try:
                 writer.writerow([f"{t_now:.2f}", "ALARM_COOLDOWN", "0.0", f"{actual_pct:.1f}", int(esc_rpm), f"{esc_volt:.2f}", f"{esc_curr:.2f}", f"{filtered_thrust:.2f}", "0.0", f"{esc_temp:.1f}", "0.00"])
@@ -631,11 +633,11 @@ except RuntimeError as err:
     while (time.monotonic() - t_cd0) < 10.0:
         actual_pct = cd_start * max(0.0, 1.0 - ((time.monotonic() - t_cd0) / 10.0))
         send_throttle_pct(actual_pct)
-        t_now = (elapsed if "elapsed" in dir() else 0.0) + (time.monotonic() - t_cd0)
+        t_now = last_t + (time.monotonic() - t_cd0)
         print(f"LIVE|{t_now:.2f}|0.00|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{int(esc_rpm)}|{esc_volt:.2f}|{esc_temp:.1f}|0.00", flush=True)
         try: writer.writerow([f"{t_now:.2f}", "ALARM_COOLDOWN", "0.0", f"{actual_pct:.1f}", int(esc_rpm), f"{esc_volt:.2f}", f"{esc_curr:.2f}", f"{filtered_thrust:.2f}", "0.0", f"{esc_temp:.1f}", "0.00"])
         except Exception: pass
-        safe_spin(1.0 / CMD_HZ)
+        safe_spin(0.1)
 finally:
     print("Vyklyuchenie motora i snyatie armirovaniya...")
     for _ in range(30):
