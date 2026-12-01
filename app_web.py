@@ -192,7 +192,7 @@ async def up_csv(file: UploadFile = File(...)):
 async def ws_manual(ws: WebSocket):
     await ws.accept()
     ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    running = False
+    running = False; last_state = {"k":"off","v":0,"cap":95,"kl":1.0}
 
     async def run_wb_loop(cfg):
         nonlocal running
@@ -238,7 +238,16 @@ async def ws_manual(ws: WebSocket):
             elif act == "cmd" and running:
                 try:
                     k, v, cap = msg.get("kind", "off"), float(msg.get("val", 0)), float(msg.get("cap", 95))
-                    ssh.exec_command(f"printf '{k}|{v}|{cap}\n' > /tmp/wb_manual_cmd.txt")
+                    kl = float(msg.get("k_low", last_state.get("kl", 1.0)))
+                    last_state.update({"k": k, "v": v, "cap": cap, "kl": kl})
+                    ssh.exec_command(f"printf '{k}|{v}|{cap}|{kl}\n' > /tmp/wb_manual_cmd.txt")
+                except Exception:
+                    pass
+            elif act == "klow" and running:
+                try:
+                    kl = float(msg.get("k_low", 1.0))
+                    last_state["kl"] = kl
+                    ssh.exec_command(f"printf '{last_state.get('k','off')}|{last_state.get('v',0)}|{last_state.get('cap',95)}|{kl}\n' > /tmp/wb_manual_cmd.txt")
                 except Exception:
                     pass
             elif act == "disconnect":
