@@ -346,7 +346,7 @@ async function upCsv(inp){if(!inp.files.length)return;let fd=new FormData();fd.a
   <span id="man_kl_val" style="color:#fbbf24;font-size:16px;font-weight:800;min-width:44px;text-align:center">1.00</span>
   <button type="button" onclick="stepKLow(0.01)" style="background:#334155;border:1px solid #475569;padding:4px 10px;font-weight:700">+0.01</button>
   <button type="button" onclick="document.getElementById('k_low_in').value='1.00';saveCoax()" style="background:#1e293b;border:1px solid #334155;padding:4px 8px;font-size:12px">Сброс 1.00</button>
-  <button type="button" id="xmas_btn" onclick="playJingleBells()" style="background:#15803d;border:1px solid #22c55e;padding:4px 10px;font-weight:700">🎄 Jingle Bells (Полифония)</button>
+  <button type="button" id="xmas_btn" onclick="playJingleBells()" style="background:#15803d;border:1px solid #22c55e;padding:4px 10px;font-weight:700">🎄 В лесу родилась ёлочка</button>
   <span style="margin-left:auto;font-size:11px;color:#94a3b8">Легенда графика: <b style="color:#38bdf8">━ Тяга</b> | <b style="color:#22c55e">━ КПД (г/Вт)</b> | <b style="color:#fb923c">━ Газ%</b> | <b style="color:#a78bfa">━ RPM1 / ┄ RPM2</b> | <b style="color:#facc15">━ I1 / ┄ I2</b></span>
 </div>
 <canvas id="man_cv" height="170" style="width:100%;display:block"></canvas></div>
@@ -462,12 +462,13 @@ function stepKLow(d){
 
 
 
+
 window.xmasPlaying = false;
 async function playJingleBells(){
   if(window.xmasPlaying){ window.xmasPlaying = false; return; }
   window.xmasPlaying = true;
   let btn = document.getElementById("xmas_btn");
-  if(btn) btn.innerText = "⏹ Стоп (полифония)";
+  if(btn) btn.innerText = "⏹ Стоп (Ёлочка)";
 
   // 1. Железобетонное армирование 6.5 сек
   if(typeof manArmed === "undefined" || !manArmed){
@@ -484,24 +485,23 @@ async function playJingleBells(){
   let sw = document.getElementById("sw_thr");
   if(sw){ sw.checked = true; if(typeof updateSwitchStyles==="function") updateSwitchStyles(); }
 
-  // 2. Плавный выход на 40% (1.8 сек)
-  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:40, cap:95, k_low:1.0}));
+  // 2. Плавный выход обоих моторов на 35% (1.8 сек)
+  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:35, cap:95, k_low:1.0}));
   await new Promise(r => setTimeout(r, 1800));
 
-  // 3. Высокий яркий строй (40%..80% газа, шаг полутона = 1.05946) + дежурный фон 22%
-  const C4=40.0, D4=44.9, E4=50.4, F4=53.4, G4=59.9, A4=67.3, C5=80.0, IDLE=22.0;
+  // 3. Точный строй (Фа мажор: C4=36%, D4=40.4%, E4=45.4%, F4=48.1%, G4=54.0%, A4=60.6%, Bb4=64.2%, C5=72.0%, D5=80.0%)
+  const F3=24.0, Bb3=32.1, C4=36.0, D4=40.4, E4=45.4, F4=48.1, G4=54.0, A4=60.6, Bb4=64.2, C5=72.0, D5=80.0, IDLE=20.0;
 
-  // [верхний_мотор%, нижний_мотор%, мс] — перекличка (эстафета) + двухголосный финал!
+  // [верхний_мотор%, нижний_мотор%, мс] — "В лесу родилась ёлочка" (полный куплет с повтором)
   const score = [
-    // Фраза 1: "Jingle bells" (поёт НИЖНИЙ), "jingle bells" (отвечает ВЕРХНИЙ), "jingle all the way" (перекличка!)
-    [IDLE, E4, 230], [IDLE, IDLE, 60], [IDLE, E4, 230], [IDLE, IDLE, 60], [IDLE, E4, 480], [IDLE, IDLE, 70],
-    [E4, IDLE, 230], [IDLE, IDLE, 60], [E4, IDLE, 230], [IDLE, IDLE, 60], [E4, IDLE, 480], [IDLE, IDLE, 70],
-    [IDLE, E4, 250], [G4, IDLE, 270], [IDLE, C4, 400], [D4, IDLE, 210], [C4, E4, 680], [IDLE, IDLE, 80],
-
-    // Фраза 2: "Oh what fun it is to ride" (перекличка верх/низ)
-    [IDLE, F4, 230], [IDLE, IDLE, 60], [IDLE, F4, 230], [IDLE, IDLE, 60], [IDLE, F4, 380], [IDLE, IDLE, 60], [F4, IDLE, 200], [IDLE, IDLE, 60],
-    [F4, IDLE, 230], [IDLE, IDLE, 60], [IDLE, E4, 230], [IDLE, IDLE, 60], [E4, IDLE, 210], [IDLE, IDLE, 60], [IDLE, E4, 210], [IDLE, IDLE, 60],
-    [G4, IDLE, 250], [IDLE, IDLE, 60], [IDLE, G4, 250], [F4, IDLE, 270], [IDLE, D4, 270], [C4, C5, 780]
+    // "В ле-су ро-ди-лась ё-лоч-ка" (Нижний ведёт мелодию, Верхний держит бас F3)
+    [F3, C4, 340], [F3, A4, 340], [F3, IDLE, 60], [F3, A4, 340], [F3, G4, 340], [F3, A4, 340], [F3, F4, 360], [F3, C4, 340], [F3, IDLE, 60], [F3, C4, 480], [F3, IDLE, 100],
+    // "В ле-су о-на рос-ла" (Эстафета: Верхний поёт мелодию, Нижний держит тёплый бас!)
+    [C4, F3, 340], [A4, F3, 340], [IDLE, F3, 60], [A4, F3, 340], [Bb4, Bb3, 340], [G4, C4, 340], [C5, C4, 780], [IDLE, IDLE, 110],
+    // "Зи-мой и ле-том строй-на-я" (Яркий верхний регистр!)
+    [C4, C5, 340], [D4, D4, 340], [IDLE, IDLE, 60], [D4, D4, 340], [Bb3, Bb4, 340], [Bb3, A4, 340], [F3, G4, 340], [F3, F4, 360], [F3, C4, 340], [F3, IDLE, 60], [F3, C4, 480], [F3, IDLE, 100],
+    // "Зе-лё-на-я бы-ла" (Торжественный финал)
+    [C4, C4, 340], [A4, F3, 340], [IDLE, F3, 60], [A4, F3, 340], [G4, C4, 340], [A4, C4, 340], [F4, F3, 920]
   ];
 
   for(let [topPct, lowPct, ms] of score){
@@ -518,8 +518,9 @@ async function playJingleBells(){
   if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"off", val:0, cap:95, k_low:1.0}));
   if(sw){ sw.checked = false; if(typeof updateSwitchStyles==="function") updateSwitchStyles(); }
   window.xmasPlaying = false;
-  if(btn) btn.innerText = "🎄 Jingle Bells (Полифония)";
+  if(btn) btn.innerText = "🎄 В лесу родилась ёлочка";
 }
+
 
 
 
