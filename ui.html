@@ -461,6 +461,7 @@ function stepKLow(d){
 
 
 
+
 window.xmasPlaying = false;
 async function playJingleBells(){
   if(window.xmasPlaying){ window.xmasPlaying = false; return; }
@@ -468,7 +469,7 @@ async function playJingleBells(){
   let btn = document.getElementById("xmas_btn");
   if(btn) btn.innerText = "⏹ Стоп (полифония)";
 
-  // 1. Железобетонное армирование с запасом 6.5 сек (чтобы оба V120 точно проснулись без ошибки)
+  // 1. Железобетонное армирование 6.5 сек
   if(typeof manArmed === "undefined" || !manArmed){
     toggleManConn();
     for(let w=0; w<90; w++){
@@ -483,25 +484,27 @@ async function playJingleBells(){
   let sw = document.getElementById("sw_thr");
   if(sw){ sw.checked = true; if(typeof updateSwitchStyles==="function") updateSwitchStyles(); }
 
-  // 2. Плавный старт обоих роторов до 22% (1.8 сек)
-  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:22, cap:95, k_low:1.0}));
+  // 2. Плавный выход на 40% (1.8 сек)
+  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:40, cap:95, k_low:1.0}));
   await new Promise(r => setTimeout(r, 1800));
 
-  // 3. Строгий строй (активный тормоз 0% на коротких паузах для чёткой атаки нот!)
-  const G2=18.0, C3=22.0, F3=26.0, G3=29.0;
-  const C4=28.0, D4=31.5, E4=35.4, F4=37.5, G4=42.1, A4=47.2, C5=56.0, CUT=0.0;
+  // 3. Высокий яркий строй (40%..80% газа, шаг полутона = 1.05946) + дежурный фон 22%
+  const C4=40.0, D4=44.9, E4=50.4, F4=53.4, G4=59.9, A4=67.3, C5=80.0, IDLE=22.0;
 
-  const verse = [
-    [C3, E4, 240], [C3, CUT, 75], [C3, E4, 240], [C3, CUT, 75], [G2, E4, 520], [G2, CUT, 90],
-    [C3, E4, 240], [C3, CUT, 75], [C3, E4, 240], [C3, CUT, 75], [G2, E4, 520], [G2, CUT, 90],
-    [C3, E4, 260], [G3, G4, 280], [C3, C4, 420], [G2, D4, 200], [C3, E4, 720], [C3, CUT, 90],
-    [F3, F4, 240], [F3, CUT, 75], [F3, F4, 240], [F3, CUT, 75], [F3, F4, 400], [F3, CUT, 70], [F3, F4, 200], [F3, CUT, 70],
-    [C3, F4, 240], [C3, CUT, 75], [C3, E4, 240], [C3, CUT, 75], [G2, E4, 220], [G2, CUT, 70], [G2, E4, 220], [G2, CUT, 70],
-    [G3, G4, 260], [G3, CUT, 80], [G3, G4, 260], [F3, F4, 280], [G2, D4, 280], [C3, C4, 650], [C3, CUT, 90],
-    [C3, E4, 200], [G3, G4, 200], [F3, A4, 220], [C3, C5, 950]
+  // [верхний_мотор%, нижний_мотор%, мс] — перекличка (эстафета) + двухголосный финал!
+  const score = [
+    // Фраза 1: "Jingle bells" (поёт НИЖНИЙ), "jingle bells" (отвечает ВЕРХНИЙ), "jingle all the way" (перекличка!)
+    [IDLE, E4, 230], [IDLE, IDLE, 60], [IDLE, E4, 230], [IDLE, IDLE, 60], [IDLE, E4, 480], [IDLE, IDLE, 70],
+    [E4, IDLE, 230], [IDLE, IDLE, 60], [E4, IDLE, 230], [IDLE, IDLE, 60], [E4, IDLE, 480], [IDLE, IDLE, 70],
+    [IDLE, E4, 250], [G4, IDLE, 270], [IDLE, C4, 400], [D4, IDLE, 210], [C4, E4, 680], [IDLE, IDLE, 80],
+
+    // Фраза 2: "Oh what fun it is to ride" (перекличка верх/низ)
+    [IDLE, F4, 230], [IDLE, IDLE, 60], [IDLE, F4, 230], [IDLE, IDLE, 60], [IDLE, F4, 380], [IDLE, IDLE, 60], [F4, IDLE, 200], [IDLE, IDLE, 60],
+    [F4, IDLE, 230], [IDLE, IDLE, 60], [IDLE, E4, 230], [IDLE, IDLE, 60], [E4, IDLE, 210], [IDLE, IDLE, 60], [IDLE, E4, 210], [IDLE, IDLE, 60],
+    [G4, IDLE, 250], [IDLE, IDLE, 60], [IDLE, G4, 250], [F4, IDLE, 270], [IDLE, D4, 270], [C4, C5, 780]
   ];
 
-  for(let [topPct, lowPct, ms] of verse){
+  for(let [topPct, lowPct, ms] of score){
     if(!window.xmasPlaying) break;
     let kl = +(lowPct / topPct).toFixed(3);
     document.getElementById("k_low_in").value = kl.toFixed(2);
@@ -517,6 +520,7 @@ async function playJingleBells(){
   window.xmasPlaying = false;
   if(btn) btn.innerText = "🎄 Jingle Bells (Полифония)";
 }
+
 
 
 
