@@ -454,6 +454,7 @@ function stepKLow(d){
 
 
 
+
 window.xmasPlaying = false;
 async function playJingleBells(){
   if(window.xmasPlaying){ window.xmasPlaying = false; return; }
@@ -461,10 +462,14 @@ async function playJingleBells(){
   let btn = document.getElementById("xmas_btn");
   if(btn) btn.innerText = "⏹ Стоп (играет...)";
 
-  // Автоподключение и армирование стенда, если ещё не запущен
   if(typeof manArmed === "undefined" || !manArmed){
     toggleManConn();
-    await new Promise(r => setTimeout(r, 4600));
+    for(let w=0; w<90; w++){
+      await new Promise(r => setTimeout(r, 100));
+      let st = (document.getElementById("man_st")?.innerText || "");
+      if(st.includes("PID_RUN")) break;
+    }
+    await new Promise(r => setTimeout(r, 200));
   }
   if(!window.xmasPlaying) return;
 
@@ -480,12 +485,10 @@ async function playJingleBells(){
   };
 
   let sw = document.getElementById("sw_thr");
-  if(sw && !sw.checked){ sw.checked = true; if(sw.onchange) sw.onchange(); }
-  let sl = document.getElementById("man_thr");
-  if(sl){ sl.value = 25; if(sl.oninput) sl.oninput(); if(sl.onchange) sl.onchange(); }
-  await new Promise(r => setTimeout(r, 700));
+  if(sw){ sw.checked = true; if(typeof updateSwitchStyles==="function") updateSwitchStyles(); }
+  if(manWs) manWs.send(JSON.stringify({act:"cmd", kind:"throttle", val:25, cap:95, k_low:1.0}));
+  await new Promise(r => setTimeout(r, 600));
 
-  // Ровно 10.0 секунд на полный куплет Jingle Bells (сумма длительностей = 10000 мс)
   const notes = [
     [1.00, 329.6, 360], [1.00, 329.6, 360], [1.00, 329.6, 700],
     [1.00, 329.6, 360], [1.00, 329.6, 360], [1.00, 329.6, 700],
@@ -506,6 +509,7 @@ async function playJingleBells(){
   window.xmasPlaying = false;
   if(btn) btn.innerText = "🎄 Jingle Bells (Полифония)";
 }
+
 
 
 
