@@ -283,7 +283,7 @@ esc1_rpm, esc1_curr, esc1_temp = 0, 0.0, 0.0
 esc2_rpm, esc2_curr, esc2_temp = 0, 0.0, 0.0
 
 def on_status(event):
-    global abort_reason, esc_rpm, esc_volt, esc_curr, esc_temp, last_t
+    global abort_reason, esc_rpm, esc_volt, esc_curr, esc_temp, last_t, K_LOW
     global esc1_rpm, esc1_curr, esc1_temp, esc2_rpm, esc2_curr, esc2_temp
     m = event.message
     if m.esc_index not in (ESC_INDEX, ESC2_INDEX):

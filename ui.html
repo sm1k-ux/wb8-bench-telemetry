@@ -340,7 +340,15 @@ async function upCsv(inp){if(!inp.files.length)return;let fd=new FormData();fd.a
     <div class="k"><div class="kl">ТЕМП ESC</div><div id="mk_tm" class="kv" style="color:#fbbf24">0.0 °C</div></div>
     <div class="k"><div class="kl">КПД ВИНТА</div><div id="mk_ef" class="kv" style="color:#34d399">0.0 г/Вт</div></div>
   </div>
-  <div style="background:#111827;border:1px solid #1e293b;border-radius:12px;padding:12px"><div style="font-size:12px;color:#94a3b8;margin-bottom:6px">Живой график: <span style="color:#38bdf8">Тяга (Н)</span> / <span style="color:#fb923c">Газ (%)</span> / <span style="color:#a78bfa">RPM</span></div><canvas id="man_cv" height="170" style="width:100%;display:block"></canvas></div>
+  <div style="background:#111827;border:1px solid #1e293b;border-radius:12px;padding:12px"><div style="font-size:12px;color:#94a3b8;margin-bottom:6px">Живой график: <span style="color:#38bdf8">Тяга (Н)</span> / <span style="color:#fb923c">Газ (%)</span> / <span style="color:#a78bfa">RPM</span></div><div style="display:flex;align-items:center;gap:10px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:8px 12px;margin-bottom:8px;flex-wrap:wrap">
+  <span style="color:#fbbf24;font-weight:700;font-size:13px">⚖️ Тюнинг соосности на лету (Коэф. нижнего K):</span>
+  <button type="button" onclick="stepKLow(-0.01)" style="background:#334155;border:1px solid #475569;padding:4px 10px;font-weight:700">-0.01</button>
+  <span id="man_kl_val" style="color:#fbbf24;font-size:16px;font-weight:800;min-width:44px;text-align:center">1.00</span>
+  <button type="button" onclick="stepKLow(0.01)" style="background:#334155;border:1px solid #475569;padding:4px 10px;font-weight:700">+0.01</button>
+  <button type="button" onclick="document.getElementById('k_low_in').value='1.00';saveCoax()" style="background:#1e293b;border:1px solid #334155;padding:4px 8px;font-size:12px">Сброс 1.00</button>
+  <span style="margin-left:auto;font-size:11px;color:#94a3b8">Легенда графика: <b style="color:#38bdf8">━ Тяга</b> | <b style="color:#22c55e">━ КПД (г/Вт)</b> | <b style="color:#fb923c">━ Газ%</b> | <b style="color:#a78bfa">━ RPM1 / ┄ RPM2</b> | <b style="color:#facc15">━ I1 / ┄ I2</b></span>
+</div>
+<canvas id="man_cv" height="170" style="width:100%;display:block"></canvas></div>
 </div>
 <div id="set_modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.85);z-index:50;overflow-y:auto;padding:24px"><div style="max-width:1100px;width:96%;margin:0 auto;box-sizing:border-box;background:#111827;border:1px solid #334155;border-radius:14px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><strong style="font-size:18px;color:#f8fafc">⚙ Редактор пресетов, моторов и параметров ПИД</strong><div class="grp"><button style="background:#16a34a;border:none" onclick="saveSettings()">💾 Сохранить всё</button><button style="background:#334155;border:none" onclick="closeSettings()">✕ Закрыть</button></div></div><div style="margin-bottom:16px;background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><strong style="color:#38bdf8">1. Пресеты тестирования</strong><button style="background:#2563eb;border:none;padding:4px 10px;font-size:12px" onclick="addPreset()">+ Новый пресет</button></div><div style="display:grid;grid-template-columns:2.4fr 115px 115px 2.2fr 68px 75px 34px;gap:6px;font-size:11px;color:#94a3b8;margin-bottom:4px"><span>Название пресета</span><span>Класс мотора</span><span>Режим</span><span>Ступени (Н или %)</span><span>Время (с)</span><span>Ток (А)</span><span></span></div><div id="ed_presets" style="display:flex;flex-direction:column;gap:6px"></div></div><div style="margin-bottom:16px;background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><strong style="color:#a78bfa">2. Моторы и связки ESC</strong><button style="background:#2563eb;border:none;padding:4px 10px;font-size:12px" onclick="addMotor()">+ Добавить мотор</button></div><div style="display:grid;grid-template-columns:2.5fr 1.8fr 130px 80px 34px;gap:6px;font-size:11px;color:#94a3b8;margin-bottom:4px"><span>Название в списке</span><span>Тег для имени файла</span><span>Класс мотора</span><span>ESC ID</span><span></span></div><div id="ed_motors" style="display:flex;flex-direction:column;gap:6px"></div></div><div style="background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b"><strong style="color:#34d399;display:block;margin-bottom:8px">3. Тонкие параметры ПИД и защит (профиль: <span id="tune_prof_lbl"></span>)</strong><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:12px"><label>KP вверх:<br><input id="t_kp_up" type="number" step="0.01" style="width:90%"></label><label>KP вниз:<br><input id="t_kp_dn" type="number" step="0.01" style="width:90%"></label><label>KI вверх:<br><input id="t_ki_up" type="number" step="0.01" style="width:90%"></label><label>KI вниз:<br><input id="t_ki_dn" type="number" step="0.01" style="width:90%"></label><label>Мин. газ старта (%):<br><input id="t_gas_min" type="number" step="0.5" style="width:90%"></label><label>Макс. рампа (%/с):<br><input id="t_slew" type="number" step="1" style="width:90%"></label><label>Отсечка темп ESC (°C):<br><input id="t_max_temp" type="number" step="1" style="width:90%"></label><label>Мин. вольтаж АКБ (В):<br><input id="t_min_volt" type="number" step="0.5" style="width:90%"></label></div></div></div></div>
 <script>
@@ -389,7 +397,27 @@ function globalStop(){
   fetch("/stop", {method:"POST"}).catch(()=>{});
 }
 function emergencyManStop(){document.getElementById("sw_thr").checked=false;document.getElementById("sw_pid").checked=false;onSliderMove("throttle",0);onSliderMove("thrust",0);updateSwitchStyles();sendManCmd();}
-function drawManChart(){let cv=document.getElementById("man_cv"),ctx=cv.getContext("2d");cv.width=cv.clientWidth||900;let w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);ctx.strokeStyle="#1e293b";for(let g=1;g<4;g++){let y=h*g/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}if(manPts.length<2)return;const plot=(fn,c)=>{ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();manPts.forEach((p,i)=>{let x=(i/(manPts.length-1))*w,y=h-Math.min(1,Math.max(0,fn(p)))*(h-14)-7;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});ctx.stroke();};plot(p=>p.th/100,"#38bdf8");plot(p=>p.ga/100,"#fb923c");plot(p=>p.rp/6000,"#a78bfa");}
+function drawManChart(){
+  let cv=document.getElementById("man_cv"),ctx=cv.getContext("2d");
+  cv.width=cv.clientWidth||900;let w=cv.width,h=cv.height;
+  ctx.clearRect(0,0,w,h);ctx.strokeStyle="#1e293b";
+  for(let g=1;g<4;g++){let y=h*g/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  if(manPts.length<2)return;
+  let maxTh = Math.max(100, ...manPts.map(p=>p.th||0));
+  let maxCu = Math.max(20, ...manPts.map(p=>Math.max(p.cu1||0, p.cu2||0, p.cu||0)));
+  const plot=(fn,c,dash=[])=>{
+    ctx.save();ctx.strokeStyle=c;ctx.lineWidth=2;ctx.setLineDash(dash);ctx.beginPath();
+    manPts.forEach((p,i)=>{let x=(i/(manPts.length-1))*w,y=h-Math.min(1,Math.max(0,fn(p)))*(h-14)-7;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+    ctx.stroke();ctx.restore();
+  };
+  plot(p=>(p.th||0)/maxTh,"#38bdf8");
+  plot(p=>(p.ef||0)/20.0,"#22c55e");
+  plot(p=>(p.ga||0)/100.0,"#fb923c");
+  plot(p=>(p.rp1||p.rp||0)/5000.0,"#a78bfa");
+  plot(p=>(p.rp2||0)/5000.0,"#a78bfa",[5,4]);
+  plot(p=>(p.cu1||p.cu||0)/maxCu,"#facc15");
+  plot(p=>(p.cu2||0)/maxCu,"#facc15",[5,4]);
+}
 
 window.isRev = false;
 function toggleRev(){
@@ -401,5 +429,17 @@ function toggleRev(){
   b.style.borderColor = window.isRev ? "#f59e0b" : "#475569";
 }
 
-function saveCoax(){localStorage.setItem("wb_e2",document.getElementById("esc2_idx").value);localStorage.setItem("wb_kl",document.getElementById("k_low_in").value);}window.addEventListener("DOMContentLoaded",()=>{if(localStorage.getItem("wb_e2"))document.getElementById("esc2_idx").value=localStorage.getItem("wb_e2");if(localStorage.getItem("wb_kl"))document.getElementById("k_low_in").value=localStorage.getItem("wb_kl");});
+function saveCoax(){
+  let kl = document.getElementById("k_low_in").value;
+  localStorage.setItem("wb_e2", document.getElementById("esc2_idx").value);
+  localStorage.setItem("wb_kl", kl);
+  if(document.getElementById("man_kl_val")) document.getElementById("man_kl_val").innerText = parseFloat(kl).toFixed(2);
+  if(typeof manArmed !== "undefined" && manArmed && manWs) manWs.send(JSON.stringify({act:"klow", k_low:kl}));
+}
+function stepKLow(d){
+  let inp = document.getElementById("k_low_in");
+  let nv = Math.max(0.50, Math.min(1.50, (parseFloat(inp.value)||1.0) + d));
+  inp.value = nv.toFixed(2);
+  saveCoax();
+}window.addEventListener("DOMContentLoaded",()=>{if(localStorage.getItem("wb_e2"))document.getElementById("esc2_idx").value=localStorage.getItem("wb_e2");if(localStorage.getItem("wb_kl"))document.getElementById("k_low_in").value=localStorage.getItem("wb_kl");});
 </script></body></html>
