@@ -99,6 +99,7 @@ ap.add_argument("--gas-min", type=float, default=-1.0)
 ap.add_argument("--slew", type=float, default=-1.0)
 ap.add_argument("--max-temp", type=float, default=85.0)
 ap.add_argument("--max-gas", type=float, default=-1.0)
+ap.add_argument("--reverse", type=int, default=0)
 ap.add_argument("--min-volt", type=float, default=42.0)
 
 args, _ = ap.parse_known_args()
@@ -378,6 +379,8 @@ def send_throttle_pct(pct):
     pct = max(0.0, min(100.0, float(pct)))
 
     raw = int((pct / 100.0) * 8191)
+    if getattr(args, "reverse", 0) == 1:
+        raw = -raw
 
     try:
 

@@ -204,7 +204,7 @@ async def ws_manual(ws: WebSocket):
             mtype = cfg.get("mtype", "lift")
             esc_idx = int(cfg.get("esc_idx", 5))
             max_curr = float(cfg.get("max_c", 80))
-            extra = f"--kp-up {tn.get('kp_up',-1)} --kp-dn {tn.get('kp_dn',-1)} --ki-up {tn.get('ki_up',-1)} --ki-dn {tn.get('ki_dn',-1)} --gas-min {tn.get('gas_min',-1)} --slew {tn.get('slew',-1)} --max-temp {tn.get('max_temp',85)} --min-volt {tn.get('min_volt',42)} --max-gas {cfg.get('max_g', -1)}"
+            extra = f"--kp-up {tn.get('kp_up',-1)} --kp-dn {tn.get('kp_dn',-1)} --ki-up {tn.get('ki_up',-1)} --ki-dn {tn.get('ki_dn',-1)} --gas-min {tn.get('gas_min',-1)} --slew {tn.get('slew',-1)} --max-temp {tn.get('max_temp',85)} --min-volt {tn.get('min_volt',42)} --max-gas {cfg.get('max_g', -1)} --reverse {int(cfg.get('rev', 0))}"
             cmd = f"/root/run_bench.sh --profile {mtype} --mode manual --steps 0 --hold 3600 --max-curr {max_curr} --esc-idx {esc_idx} {extra}"
             _, stdout, _ = ssh.exec_command(cmd)
             chan = stdout.channel
@@ -318,7 +318,7 @@ async def ws_ep(ws: WebSocket):
             sftp_init.close()
 
             tn = cfg.get("tune", {})
-            extra_flags = f"--kp-up {tn.get('kp_up',-1)} --kp-dn {tn.get('kp_dn',-1)} --ki-up {tn.get('ki_up',-1)} --ki-dn {tn.get('ki_dn',-1)} --gas-min {tn.get('gas_min',-1)} --slew {tn.get('slew',-1)} --max-temp {tn.get('max_temp',85)} --min-volt {tn.get('min_volt',42)} --max-gas {cfg.get('max_g', -1)}"
+            extra_flags = f"--kp-up {tn.get('kp_up',-1)} --kp-dn {tn.get('kp_dn',-1)} --ki-up {tn.get('ki_up',-1)} --ki-dn {tn.get('ki_dn',-1)} --gas-min {tn.get('gas_min',-1)} --slew {tn.get('slew',-1)} --max-temp {tn.get('max_temp',85)} --min-volt {tn.get('min_volt',42)} --max-gas {cfg.get('max_g', -1)} --reverse {int(cfg.get('rev', 0))}"
             cmd = f"/root/run_bench.sh --profile {mtype} --mode {mode_arg} --steps {steps_arg} --hold {hold_sec} --max-curr {max_curr} --esc-idx {esc_idx} {extra_flags}"
             print(">>> RUNNING CLEAN WRAPPER:", cmd, flush=True)
             stdin, stdout, stderr = ssh.exec_command(cmd)

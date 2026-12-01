@@ -26,7 +26,7 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size
   <input id="ip" value="10.200.200.1" style="width:110px">
   <input id="pwd" type="password" value="wirenboard" style="width:90px">
   <select id="esc_idx" title="ID регулятора ESC"><option value="5">ESC ID: 5 (Node 6)</option><option value="7">ESC ID: 7</option><option value="4">ESC ID: 4</option><option value="8">ESC ID: 8</option></select>
-  <button style="background:#0284c7;border:none" onclick="scanEsc()">🔍 Найти моторы</button>
+  <button style="background:#0284c7;border:none" onclick="scanEsc()">🔍 Найти моторы</button><button id="rev_btn" style="background:#334155;border:1px solid #475569;color:#e2e8f0;font-weight:700" onclick="toggleRev()" title="Переключение направления (только при остановленном моторе)">🔄 ПРЯМОЕ</button>
 </span>
 <select id="motor_sel" title="Модель мотора" style="border-color:#a78bfa;color:#e2e8f0">
   <option value="8017_KV120">Взлётный: 8017 KV120</option>
@@ -301,7 +301,7 @@ function applyFull(res,title){
 function go(){
   rawD={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};d=rawD;zStart=0;zEnd=1;setTbl([],[]);draw();
   let ws=new WebSocket("ws://"+location.host+"/ws");
-  ws.onopen=()=>ws.send(JSON.stringify({mtype:document.getElementById("mtype").value,cat:document.getElementById("cat").value,src:document.getElementById("src").value,mode:document.getElementById("m").value,ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,motor:document.getElementById("motor_sel").value,steps:document.getElementById("steps_in").value,hold:document.getElementById("hold_in").value,max_c:document.getElementById("maxc_in").value,max_g:((appCfg&&appCfg.presets.find(x=>x.id===document.getElementById("m").value))?.max_g||-1),tune:(appCfg?appCfg.tuning[document.getElementById("mtype").value]:{})}));
+  ws.onopen=()=>ws.send(JSON.stringify({mtype:document.getElementById("mtype").value,cat:document.getElementById("cat").value,src:document.getElementById("src").value,mode:document.getElementById("m").value,ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,motor:document.getElementById("motor_sel").value,steps:document.getElementById("steps_in").value,hold:document.getElementById("hold_in").value,max_c:document.getElementById("maxc_in").value,rev:(window.isRev?1:0),max_g:((appCfg&&appCfg.presets.find(x=>x.id===document.getElementById("m").value))?.max_g||-1),tune:(appCfg?appCfg.tuning[document.getElementById("mtype").value]:{})}));
   ws.onmessage=e=>{
     let m=JSON.parse(e.data);if(m.log){document.getElementById("st").innerText=m.log;return;}
     if(m.done){let ttl=m.alarm?m.alarm:(m.stop?"АВАРИЙНЫЙ СТОП!":(m.name?"Загружен лог с WB8: "+m.name:"Тест завершён."));if(m.full)applyFull(m.full,ttl);else document.getElementById("st").innerText=ttl;return;}
@@ -371,7 +371,7 @@ function switchView(v){
 function toggleManConn(){
   if(manArmed){if(manWs)manWs.send(JSON.stringify({act:"disconnect"}));manArmed=false;document.getElementById("man_conn_btn").innerText="⚡ Подключить и заармировать стенд";document.getElementById("man_conn_btn").style.background="#16a34a";document.getElementById("sw_thr").checked=false;document.getElementById("sw_pid").checked=false;updateSwitchStyles();return;}
   manWs=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws_manual"); manPts=[];
-  manWs.onopen=()=>{manArmed=true;document.getElementById("man_conn_btn").innerText="🔌 Отключить и снять армирование";document.getElementById("man_conn_btn").style.background="#475569";let mt=document.getElementById("mtype").value;manWs.send(JSON.stringify({act:"connect",ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,mtype:mt,max_c:document.getElementById("maxc_in").value,max_g:((appCfg&&appCfg.presets.find(x=>x.id===document.getElementById("m").value))?.max_g||-1),tune:(appCfg?appCfg.tuning[mt]:{})}));};
+  manWs.onopen=()=>{manArmed=true;document.getElementById("man_conn_btn").innerText="🔌 Отключить и снять армирование";document.getElementById("man_conn_btn").style.background="#475569";let mt=document.getElementById("mtype").value;manWs.send(JSON.stringify({act:"connect",ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,mtype:mt,max_c:document.getElementById("maxc_in").value,rev:(window.isRev?1:0),max_g:((appCfg&&appCfg.presets.find(x=>x.id===document.getElementById("m").value))?.max_g||-1),tune:(appCfg?appCfg.tuning[mt]:{})}));};
   manWs.onmessage=e=>{let m=JSON.parse(e.data);if(m.log){document.getElementById("man_st").innerText=m.log;return;}document.getElementById("mk_th").innerText=m.th.toFixed(1)+" Н";document.getElementById("mk_ga").innerText=m.ga.toFixed(1)+" %";document.getElementById("mk_rp").innerText=m.rp+" RPM";document.getElementById("mk_cu").innerText=m.cu.toFixed(2)+" А";document.getElementById("mk_vl").innerText=m.vl.toFixed(1)+" В";document.getElementById("mk_tm").innerText=m.tm.toFixed(1)+" °C";document.getElementById("mk_ef").innerText=m.ef.toFixed(1)+" г/Вт";manPts.push(m);if(manPts.length>300)manPts.shift();drawManChart();};
 }
 function updateSwitchStyles(){
@@ -390,5 +390,15 @@ function globalStop(){
 }
 function emergencyManStop(){document.getElementById("sw_thr").checked=false;document.getElementById("sw_pid").checked=false;onSliderMove("throttle",0);onSliderMove("thrust",0);updateSwitchStyles();sendManCmd();}
 function drawManChart(){let cv=document.getElementById("man_cv"),ctx=cv.getContext("2d");cv.width=cv.clientWidth||900;let w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);ctx.strokeStyle="#1e293b";for(let g=1;g<4;g++){let y=h*g/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}if(manPts.length<2)return;const plot=(fn,c)=>{ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();manPts.forEach((p,i)=>{let x=(i/(manPts.length-1))*w,y=h-Math.min(1,Math.max(0,fn(p)))*(h-14)-7;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});ctx.stroke();};plot(p=>p.th/100,"#38bdf8");plot(p=>p.ga/100,"#fb923c");plot(p=>p.rp/6000,"#a78bfa");}
+
+window.isRev = false;
+function toggleRev(){
+  if(typeof manArmed !== "undefined" && manArmed){ alert("Сначала отключи ручной пульт и останови мотор!"); return; }
+  window.isRev = !window.isRev;
+  let b = document.getElementById("rev_btn");
+  b.innerText = window.isRev ? "🔄 РЕВЕРС" : "🔄 ПРЯМОЕ";
+  b.style.background = window.isRev ? "#b45309" : "#334155";
+  b.style.borderColor = window.isRev ? "#f59e0b" : "#475569";
+}
 
 </script></body></html>
