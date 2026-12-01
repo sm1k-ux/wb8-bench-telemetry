@@ -297,12 +297,10 @@ def on_status(event):
         esc2_rpm, esc2_curr, esc2_temp = m.rpm, c_a, t_c
     esc_volt = v_v
     if ESC2_INDEX >= 0 and ESC2_INDEX != ESC_INDEX:
-            cmds = list((0,) * (max(ESC_INDEX, ESC2_INDEX) + 1))
-            if pct > 0.0:
-                pct_low = max(0.0, min(100.0, pct * K_LOW))
-                cmds[ESC_INDEX] = int((pct_low / 100.0) * 8191)
-                cmds[ESC2_INDEX] = int((pct / 100.0) * 8191)
-        else:
+        esc_curr = round(esc1_curr + esc2_curr, 2)
+        esc_rpm = int((esc1_rpm + esc2_rpm) / 2) if (esc1_rpm > 0 and esc2_rpm > 0) else max(esc1_rpm, esc2_rpm)
+        esc_temp = max(esc1_temp, esc2_temp)
+    else:
         esc_curr, esc_rpm, esc_temp = esc1_curr, esc1_rpm, esc1_temp
 
     if c_a > MAX_CURRENT_A:
@@ -372,45 +370,22 @@ def maybe_log():
 
 
 node.add_handler(dronecan.uavcan.equipment.esc.Status, on_status)
-try:
-    _dir_val = 0 if getattr(args, "reverse", 0) == 1 else 1
-    _nid = ESC_INDEX + 1
-    def _can_req(r):
-        st = {"ok": False}
-        node.request(r, _nid, lambda e: st.update({"ok": True}))
-        t0 = time.time()
-        while not st["ok"] and time.time() - t0 < 0.4:
-            node.spin(0.02)
-    _can_req(dronecan.uavcan.protocol.param.GetSet.Request(
-        index=2,
-        value=dronecan.uavcan.protocol.param.Value(integer_value=_dir_val)
-    ))
-    _can_req(dronecan.uavcan.protocol.param.ExecuteOpcode.Request(opcode=0))
-except Exception:
-    pass
-
-
 
 def send_throttle_pct(pct):
     pct = max(0.0, min(100.0, float(pct)))
     try:
         node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=255))
         if ESC2_INDEX >= 0 and ESC2_INDEX != ESC_INDEX:
-            pct_low = max(0.0, min(100.0, pct * K_LOW))
-            raw_low = int((pct_low / 100.0) * 8191)
-            raw_top = int((pct / 100.0) * 8191)
-            max_i = max(ESC_INDEX, ESC2_INDEX)
-            cmds = list((0,) * (max_i + 1))
-            cmds[ESC_INDEX] = raw_low
-            cmds[ESC2_INDEX] = raw_top
+            cmds = list((0,) * (max(ESC_INDEX, ESC2_INDEX) + 1))
+            if pct > 0.0:
+                cmds[ESC_INDEX] = int((max(0.0, min(100.0, pct * K_LOW)) / 100.0) * 8191)
+                cmds[ESC2_INDEX] = int((pct / 100.0) * 8191)
         else:
             raw = int((pct / 100.0) * 8191)
             cmds = list((0,) * ESC_INDEX + (raw,))
         node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
     except Exception:
         pass
-
-
 
 def safe_spin(dt):
 
