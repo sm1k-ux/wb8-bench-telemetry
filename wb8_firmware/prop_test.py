@@ -374,20 +374,17 @@ node.add_handler(dronecan.uavcan.equipment.esc.Status, on_status)
 try:
     _dir_val = 0 if getattr(args, "reverse", 0) == 1 else 1
     _nid = ESC_INDEX + 1
-    _req = dronecan.uavcan.protocol.param.GetSet.Request(
-        name="DIRECTION",
+    def _can_req(r):
+        st = {"ok": False}
+        node.request(r, _nid, lambda e: st.update({"ok": True}))
+        t0 = time.time()
+        while not st["ok"] and time.time() - t0 < 0.4:
+            node.spin(0.02)
+    _can_req(dronecan.uavcan.protocol.param.GetSet.Request(
+        index=2,
         value=dronecan.uavcan.protocol.param.Value(integer_value=_dir_val)
-    )
-    _done = [False]
-    node.request(_req, _nid, lambda e: _done.__setitem__(0, True))
-    _t0 = time.time()
-    while not _done[0] and time.time() - _t0 < 0.5:
-        node.spin(0.02)
-    _sav = [False]
-    node.request(dronecan.uavcan.protocol.param.ExecuteOpcode.Request(opcode=0), _nid, lambda e: _sav.__setitem__(0, True))
-    _t0 = time.time()
-    while not _sav[0] and time.time() - _t0 < 0.5:
-        node.spin(0.02)
+    ))
+    _can_req(dronecan.uavcan.protocol.param.ExecuteOpcode.Request(opcode=0))
 except Exception:
     pass
 
