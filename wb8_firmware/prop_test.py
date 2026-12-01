@@ -371,6 +371,20 @@ def maybe_log():
 
 
 node.add_handler(dronecan.uavcan.equipment.esc.Status, on_status)
+try:
+    _dir_val = 0 if getattr(args, "reverse", 0) == 1 else 1
+    _req = dronecan.uavcan.protocol.param.GetSet.Request(
+        name="DIRECTION",
+        value=dronecan.uavcan.protocol.param.Value(integer_value=_dir_val)
+    )
+    for _nid in (ESC_INDEX + 1, 6, 8, 5, 7):
+        _done = [False]
+        node.request(_req, _nid, lambda e: _done.__setitem__(0, True))
+        _t0 = time.time()
+        while not _done[0] and time.time() - _t0 < 0.15:
+            node.spin(0.02)
+except Exception:
+    pass
 
 
 
@@ -379,8 +393,6 @@ def send_throttle_pct(pct):
     pct = max(0.0, min(100.0, float(pct)))
 
     raw = int((pct / 100.0) * 8191)
-    if getattr(args, "reverse", 0) == 1:
-        raw = -raw
 
     try:
 
