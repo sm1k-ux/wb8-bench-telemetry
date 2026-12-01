@@ -152,7 +152,7 @@ if args.max_gas > 0: GAS_MAX_PCT = args.max_gas
 MAX_TEMP_C = args.max_temp
 MIN_VOLTAGE_V = args.min_volt
 total_duration = (ARM_TIME + 3600.0 + COOLDOWN_TIME) if TEST_MODE == 'manual' else (ARM_TIME + (len(TARGET_STEPS) * STEP_DURATION) + COOLDOWN_TIME)
-if TEST_MODE == 'manual': MAX_SLEW_RATE = 150.0
+if TEST_MODE == 'manual': MAX_SLEW_RATE = 35.0
 
 
 
@@ -516,7 +516,7 @@ try:
                 m_val = float(m_parts.pop(0)) if m_parts else 0.0
                 _m_cap = float(m_parts.pop(0)) if m_parts else 95.0
                 if m_parts:
-                    try: K_LOW = max(0.3, min(4.0, float(m_parts.pop(0))))
+                    try: K_LOW = max(0.5, min(1.5, float(m_parts.pop(0))))
                     except Exception: pass
                 if m_kind == "throttle" and m_val > 0.0:
                     target_thrust = m_val
