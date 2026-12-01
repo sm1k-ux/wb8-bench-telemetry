@@ -453,13 +453,21 @@ function stepKLow(d){
 }window.addEventListener("DOMContentLoaded",()=>{if(localStorage.getItem("wb_e2"))document.getElementById("esc2_idx").value=localStorage.getItem("wb_e2");if(localStorage.getItem("wb_kl"))document.getElementById("k_low_in").value=localStorage.getItem("wb_kl");});
 
 
+
 window.xmasPlaying = false;
 async function playJingleBells(){
   if(window.xmasPlaying){ window.xmasPlaying = false; return; }
-  if(!manArmed){ alert("Сначала нажми «Подключить и заармировать стенд» в Ручном пульте (без винтов!)"); return; }
   window.xmasPlaying = true;
   let btn = document.getElementById("xmas_btn");
-  if(btn) btn.innerText = "⏹ Стоп мелодию";
+  if(btn) btn.innerText = "⏹ Стоп (играет...)";
+
+  // Автоподключение и армирование стенда, если ещё не запущен
+  if(typeof manArmed === "undefined" || !manArmed){
+    toggleManConn();
+    await new Promise(r => setTimeout(r, 4600));
+  }
+  if(!window.xmasPlaying) return;
+
   let ac = null;
   try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
   const tone = (f, d) => {
@@ -470,26 +478,27 @@ async function playJingleBells(){
     g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d/1000);
     o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d/1000);
   };
+
   let sw = document.getElementById("sw_thr");
   if(sw && !sw.checked){ sw.checked = true; if(sw.onchange) sw.onchange(); }
   let sl = document.getElementById("man_thr");
   if(sl){ sl.value = 25; if(sl.oninput) sl.oninput(); if(sl.onchange) sl.onchange(); }
-  await new Promise(r => setTimeout(r, 900));
+  await new Promise(r => setTimeout(r, 700));
 
-  // Ноты Jingle Bells через живой коэффициент K_low (E=1.00, G=1.35, C=0.72, D=0.86, F=1.12)
+  // Ровно 10.0 секунд на полный куплет Jingle Bells (сумма длительностей = 10000 мс)
   const notes = [
-    [1.00, 329.6, 420], [1.00, 329.6, 420], [1.00, 329.6, 780],
-    [1.00, 329.6, 420], [1.00, 329.6, 420], [1.00, 329.6, 780],
-    [1.00, 329.6, 420], [1.35, 392.0, 420], [0.72, 261.6, 560], [0.86, 293.7, 320], [1.00, 329.6, 1050],
-    [1.12, 349.2, 420], [1.12, 349.2, 420], [1.12, 349.2, 560], [1.12, 349.2, 320],
-    [1.12, 349.2, 420], [1.00, 329.6, 420], [1.00, 329.6, 420], [1.00, 329.6, 420],
-    [1.35, 392.0, 420], [1.35, 392.0, 420], [1.12, 349.2, 420], [0.86, 293.7, 420], [0.72, 261.6, 1100]
+    [1.00, 329.6, 360], [1.00, 329.6, 360], [1.00, 329.6, 700],
+    [1.00, 329.6, 360], [1.00, 329.6, 360], [1.00, 329.6, 700],
+    [1.00, 329.6, 360], [1.36, 392.0, 360], [0.70, 261.6, 520], [0.85, 293.7, 240], [1.00, 329.6, 860],
+    [1.14, 349.2, 360], [1.14, 349.2, 360], [1.14, 349.2, 520], [1.14, 349.2, 240],
+    [1.14, 349.2, 360], [1.00, 329.6, 360], [1.00, 329.6, 360], [1.00, 329.6, 320],
+    [1.36, 392.0, 360], [1.36, 392.0, 360], [1.14, 349.2, 360], [0.85, 293.7, 360], [0.70, 261.6, 740]
   ];
   for(let [kl, hz, ms] of notes){
     if(!window.xmasPlaying) break;
     document.getElementById("k_low_in").value = kl.toFixed(2);
     saveCoax();
-    tone(hz, ms * 0.9);
+    tone(hz, ms * 0.88);
     await new Promise(r => setTimeout(r, ms));
   }
   document.getElementById("k_low_in").value = "1.00";
@@ -497,6 +506,7 @@ async function playJingleBells(){
   window.xmasPlaying = false;
   if(btn) btn.innerText = "🎄 Jingle Bells (Полифония)";
 }
+
 
 
 </script></body></html>
