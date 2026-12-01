@@ -100,6 +100,8 @@ ap.add_argument("--slew", type=float, default=-1.0)
 ap.add_argument("--max-temp", type=float, default=85.0)
 ap.add_argument("--max-gas", type=float, default=-1.0)
 ap.add_argument("--reverse", type=int, default=0)
+ap.add_argument("--esc2-idx", type=int, default=-1)
+ap.add_argument("--k-low", type=float, default=1.0)
 ap.add_argument("--min-volt", type=float, default=42.0)
 
 args, _ = ap.parse_known_args()
@@ -274,41 +276,38 @@ esc_rpm = 0
 esc_volt = 0.0
 
 esc_curr = 0.0
-
 esc_temp = 0.0
-
-
+ESC2_INDEX = int(getattr(args, "esc2_idx", -1))
+K_LOW = float(getattr(args, "k_low", 1.0))
+esc1_rpm, esc1_curr, esc1_temp = 0, 0.0, 0.0
+esc2_rpm, esc2_curr, esc2_temp = 0, 0.0, 0.0
 
 def on_status(event):
-
     global abort_reason, esc_rpm, esc_volt, esc_curr, esc_temp, last_t
-
+    global esc1_rpm, esc1_curr, esc1_temp, esc2_rpm, esc2_curr, esc2_temp
     m = event.message
-
-    if m.esc_index != ESC_INDEX:
-
+    if m.esc_index not in (ESC_INDEX, ESC2_INDEX):
         return
+    t_c = round(m.temperature - 273.15, 1) if m.temperature > 0 else 0.0
+    v_v = round(m.voltage, 2)
+    c_a = round(m.current, 2)
+    if m.esc_index == ESC_INDEX:
+        esc1_rpm, esc1_curr, esc1_temp = m.rpm, c_a, t_c
+    else:
+        esc2_rpm, esc2_curr, esc2_temp = m.rpm, c_a, t_c
+    esc_volt = v_v
+    if ESC2_INDEX >= 0 and ESC2_INDEX != ESC_INDEX:
+        esc_curr = round(esc1_curr + esc2_curr, 2)
+        esc_rpm = int((esc1_rpm + esc2_rpm) / 2) if (esc1_rpm > 0 and esc2_rpm > 0) else max(esc1_rpm, esc2_rpm)
+        esc_temp = max(esc1_temp, esc2_temp)
+    else:
+        esc_curr, esc_rpm, esc_temp = esc1_curr, esc1_rpm, esc1_temp
 
-    esc_temp = round(m.temperature - 273.15, 1) if m.temperature > 0 else 0.0
-
-    esc_volt = round(m.voltage, 2)
-
-    esc_curr = round(m.current, 2)
-
-    esc_rpm = m.rpm
-
-
-
-    if esc_curr > MAX_CURRENT_A:
-
-        abort_reason = f"Overcurrent: {esc_curr} A > {MAX_CURRENT_A} A"
-
-    elif esc_temp > MAX_TEMP_C:
-
-        abort_reason = f"Overtemp: {esc_temp} C > {MAX_TEMP_C} C"
-
+    if c_a > MAX_CURRENT_A:
+        abort_reason = f"Overcurrent ESC{m.esc_index}: {c_a} A > {MAX_CURRENT_A} A"
+    elif t_c > MAX_TEMP_C:
+        abort_reason = f"Overtemp ESC{m.esc_index}: {t_c} C > {MAX_TEMP_C} C"
     elif 0 < esc_volt < MIN_VOLTAGE_V:
-
         abort_reason = f"Undervoltage: {esc_volt} V < {MIN_VOLTAGE_V} V"
 
 
@@ -367,7 +366,7 @@ def maybe_log():
             print(f"Ost:{rem:2d}s | {phase} | Tsel:{target_thrust:5.1f} Fakt:{filtered_thrust:5.1f} | Gaz:{actual_pct:4.1f}% | {esc_rpm:5d} RPM | {eff_g_w:.3f} g/W")
 
             last_t = elapsed
-            print(f"LIVE|{(last_t := elapsed):.2f}|{target_thrust:.2f}|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{esc_rpm}|{esc_volt:.2f}|{esc_temp:.1f}|{eff_g_w:.2f}", flush=True)
+            print(f"LIVE|{(last_t := elapsed):.2f}|{target_thrust:.2f}|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{esc_rpm}|{esc_volt:.2f}|{esc_temp:.1f}|{eff_g_w:.2f}|{esc1_rpm}|{esc1_curr:.2f}|{esc1_temp:.1f}|{esc2_rpm}|{esc2_curr:.2f}|{esc2_temp:.1f}", flush=True)
 
 
 node.add_handler(dronecan.uavcan.equipment.esc.Status, on_status)
@@ -391,21 +390,22 @@ except Exception:
 
 
 def send_throttle_pct(pct):
-
     pct = max(0.0, min(100.0, float(pct)))
-
-    raw = int((pct / 100.0) * 8191)
-
     try:
-
         node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=255))
-
-        cmds = list((0,) * ESC_INDEX + (raw,))
-
+        if ESC2_INDEX >= 0 and ESC2_INDEX != ESC_INDEX:
+            pct_low = max(0.0, min(100.0, pct * K_LOW))
+            raw_low = int((pct_low / 100.0) * 8191)
+            raw_top = int((pct / 100.0) * 8191)
+            max_i = max(ESC_INDEX, ESC2_INDEX)
+            cmds = list((0,) * (max_i + 1))
+            cmds[ESC_INDEX] = raw_low
+            cmds[ESC2_INDEX] = raw_top
+        else:
+            raw = int((pct / 100.0) * 8191)
+            cmds = list((0,) * ESC_INDEX + (raw,))
         node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
-
     except Exception:
-
         pass
 
 
