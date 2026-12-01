@@ -614,7 +614,7 @@ try:
                 node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
             except Exception:
                 pass
-            t_now = elapsed + (time.monotonic() - t_cd0)
+            t_now = (elapsed if "elapsed" in dir() else 0.0) + (time.monotonic() - t_cd0)
             print(f"LIVE|{t_now:.2f}|0.00|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{int(esc_rpm)}|{esc_volt:.2f}|{esc_temp:.1f}|0.00", flush=True)
             try:
                 writer.writerow([f"{t_now:.2f}", "ALARM_COOLDOWN", "0.0", f"{actual_pct:.1f}", int(esc_rpm), f"{esc_volt:.2f}", f"{esc_curr:.2f}", f"{filtered_thrust:.2f}", "0.0", f"{esc_temp:.1f}", "0.00"])
@@ -631,7 +631,7 @@ except RuntimeError as err:
     while (time.monotonic() - t_cd0) < 10.0:
         actual_pct = cd_start * max(0.0, 1.0 - ((time.monotonic() - t_cd0) / 10.0))
         send_throttle_pct(actual_pct)
-        t_now = elapsed + (time.monotonic() - t_cd0)
+        t_now = (elapsed if "elapsed" in dir() else 0.0) + (time.monotonic() - t_cd0)
         print(f"LIVE|{t_now:.2f}|0.00|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{int(esc_rpm)}|{esc_volt:.2f}|{esc_temp:.1f}|0.00", flush=True)
         try: writer.writerow([f"{t_now:.2f}", "ALARM_COOLDOWN", "0.0", f"{actual_pct:.1f}", int(esc_rpm), f"{esc_volt:.2f}", f"{esc_curr:.2f}", f"{filtered_thrust:.2f}", "0.0", f"{esc_temp:.1f}", "0.00"])
         except Exception: pass
