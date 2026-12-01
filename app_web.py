@@ -216,7 +216,7 @@ async def ws_manual(ws: WebSocket):
                         parts = ls.split("|")
                         if len(parts) >= 10:
                             _, ts_s, tg_s, th_s, cu_s, ga_s, rp_s, vl_s, tm_s, ef_s = parts[:10]
-                            await ws.send_json({"t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":float(ga_s),"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s)})
+                            await ws.send_json({"t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":float(ga_s),"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s),"rp1":int(float(parts[10])) if len(parts)>10 else int(float(rp_s)),"cu1":float(parts[11]) if len(parts)>11 else float(cu_s),"tm1":float(parts[12]) if len(parts)>12 else float(tm_s),"rp2":int(float(parts[13])) if len(parts)>13 else 0,"cu2":float(parts[14]) if len(parts)>14 else 0.0,"tm2":float(parts[15]) if len(parts)>15 else 0.0})
                     elif ls:
                         await ws.send_json({"log": ls})
                 await asyncio.sleep(0.02)
@@ -334,7 +334,7 @@ async def ws_ep(ws: WebSocket):
                         if len(parts) >= 10:
                             _, ts_s, tg_s, th_s, cu_s, ga_s, rp_s, vl_s, tm_s, ef_s = parts[:10]
                             try:
-                                await ws.send_json({"s":"[WB8 LIVE]","t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":float(ga_s),"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s)})
+                                await ws.send_json({"s":"[WB8 LIVE]","t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":float(ga_s),"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s),"rp1":int(float(parts[10])) if len(parts)>10 else int(float(rp_s)),"cu1":float(parts[11]) if len(parts)>11 else float(cu_s),"tm1":float(parts[12]) if len(parts)>12 else float(tm_s),"rp2":int(float(parts[13])) if len(parts)>13 else 0,"cu2":float(parts[14]) if len(parts)>14 else 0.0,"tm2":float(parts[15]) if len(parts)>15 else 0.0})
                             except Exception: pass
                     elif ls:
                         try: await ws.send_json({"log": ls})
