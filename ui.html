@@ -342,10 +342,10 @@ async function upCsv(inp){if(!inp.files.length)return;let fd=new FormData();fd.a
   </div>
   <div style="background:#111827;border:1px solid #1e293b;border-radius:12px;padding:12px"><div style="font-size:12px;color:#94a3b8;margin-bottom:6px">Живой график: <span style="color:#38bdf8">Тяга (Н)</span> / <span style="color:#fb923c">Газ (%)</span> / <span style="color:#a78bfa">RPM</span></div><div style="display:flex;align-items:center;gap:10px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:8px 12px;margin-bottom:8px;flex-wrap:wrap">
   <span style="color:#fbbf24;font-weight:700;font-size:13px">⚖️ Тюнинг соосности на лету (Коэф. нижнего K):</span>
-  <button type="button" onclick="stepKLow(-0.01)" style="background:#334155;border:1px solid #475569;padding:4px 10px;font-weight:700">-0.01</button>
+  <button type="button" onclick="stepKLow(-0.5)" style="background:#334155;border:1px solid #475569;padding:4px 10px;font-weight:700">-0.5%</button>
   <span id="man_kl_val" style="color:#fbbf24;font-size:16px;font-weight:800;min-width:44px;text-align:center">1.00</span>
-  <button type="button" onclick="stepKLow(0.01)" style="background:#334155;border:1px solid #475569;padding:4px 10px;font-weight:700">+0.01</button>
-  <button type="button" onclick="document.getElementById('k_low_in').value='1.00';saveCoax()" style="background:#1e293b;border:1px solid #334155;padding:4px 8px;font-size:12px">Сброс 1.00</button>
+  <button type="button" onclick="stepKLow(0.5)" style="background:#334155;border:1px solid #475569;padding:4px 10px;font-weight:700">+0.5%</button>
+  <button type="button" onclick="document.getElementById('k_low_in').value='0.0';saveCoax()" style="background:#1e293b;border:1px solid #334155;padding:4px 8px;font-size:12px">Сброс 0.0</button>
   <span style="margin-left:auto;font-size:11px;color:#94a3b8">Легенда графика: <b style="color:#38bdf8">━ Тяга</b> | <b style="color:#22c55e">━ КПД (г/Вт)</b> | <b style="color:#fb923c">━ Газ%</b> | <b style="color:#a78bfa">━ RPM1 / ┄ RPM2</b> | <b style="color:#facc15">━ I1 / ┄ I2</b></span>
 </div>
 <canvas id="man_cv" height="170" style="width:100%;display:block"></canvas></div>
@@ -381,7 +381,7 @@ function toggleManConn(){
   manWs=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws_manual"); manPts=[];
   manWs.onopen=()=>{manArmed=true;document.getElementById("man_conn_btn").innerText="🔌 Отключить и снять армирование";document.getElementById("man_conn_btn").style.background="#475569";let mt=document.getElementById("mtype").value;manWs.send(JSON.stringify({act:"connect",ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,esc2_idx:document.getElementById("esc2_idx").value,k_low:document.getElementById("k_low_in").value,mtype:mt,max_c:document.getElementById("maxc_in").value,rev:(window.isRev?1:0),max_g:((appCfg&&appCfg.presets.find(x=>x.id===document.getElementById("m").value))?.max_g||-1),tune:(appCfg?appCfg.tuning[mt]:{})}));};
   manWs.onmessage=e=>{let m=JSON.parse(e.data);if(m.log){document.getElementById("man_st").innerText=m.log;return;}document.getElementById("mk_th").innerText=m.th.toFixed(1)+" Н";let cx=parseInt(document.getElementById("esc2_idx").value)>=0;
-let kl=parseFloat(document.getElementById("k_low_in").value)||1.0;
+let kl=parseFloat(document.getElementById("k_low_in").value);if(isNaN(kl))kl=0.0;
 let g1=Math.min(100,m.ga*kl).toFixed(1), g2=m.ga.toFixed(1);
 let p1=Math.round((m.vl||0)*(m.cu1||0)), p2=Math.round((m.vl||0)*(m.cu2||0));
 document.getElementById("mk_ga").innerText=cx?`${g1}% / ${g2}%`:(m.ga.toFixed(1)+" %");
@@ -444,12 +444,7 @@ function saveCoax(){
   if(document.getElementById("man_kl_val")) document.getElementById("man_kl_val").innerText = parseFloat(kl).toFixed(2);
   if(typeof manArmed !== "undefined" && manArmed && manWs) manWs.send(JSON.stringify({act:"klow", k_low:kl}));
 }
-function stepKLow(d){
-  let inp = document.getElementById("k_low_in");
-  let nv = Math.max(0.50, Math.min(1.50, (parseFloat(inp.value)||1.0) + d));
-  inp.value = nv.toFixed(2);
-  saveCoax();
-}window.addEventListener("DOMContentLoaded",()=>{if(localStorage.getItem("wb_e2"))document.getElementById("esc2_idx").value=localStorage.getItem("wb_e2");if(localStorage.getItem("wb_kl"))document.getElementById("k_low_in").value=localStorage.getItem("wb_kl");});
+function stepKLow(d){let inp=document.getElementById("k_low_in");let nv=Math.max(-25.0,Math.min(25.0,(parseFloat(inp.value)||0.0)+d));inp.value=nv.toFixed(1);saveCoax();}window.addEventListener("DOMContentLoaded",()=>{if(localStorage.getItem("wb_e2"))document.getElementById("esc2_idx").value=localStorage.getItem("wb_e2");if(localStorage.getItem("wb_kl")){let v=parseFloat(localStorage.getItem("wb_kl"));if(isNaN(v)||(v>=0.5&&v<=1.5))v=0.0;document.getElementById("k_low_in").value=v.toFixed(1);if(document.getElementById("man_kl_val"))document.getElementById("man_kl_val").innerText=(v>0?"+":"")+v.toFixed(1);}});
 
 
 
