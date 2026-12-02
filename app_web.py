@@ -140,7 +140,7 @@ async def tare_sensor(data: dict = {}):
     try:
         cl = paramiko.SSHClient(); cl.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         cl.connect(ip, username="root", password=pwd, timeout=4)
-        cl.exec_command("mosquitto_pub -t '/devices/stand_tare/controls/reset_btn/on' -m '1'")
+        cl.exec_command("mosquitto_pub -t '/devices/stand_tare/controls/reset_btn' -m '0'; sleep 0.05; mosquitto_pub -t '/devices/stand_tare/controls/reset_btn/on' -m '1'")
         cl.close()
         return {"ok": True}
     except Exception as ex:
