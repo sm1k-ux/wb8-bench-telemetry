@@ -133,6 +133,19 @@ async def save_cfg(data: dict):
 @app.get("/", response_class=HTMLResponse)
 async def home(): return open("ui.html", encoding="utf-8").read()
 
+@app.post("/tare")
+async def tare_sensor(data: dict = {}):
+    ip = data.get("ip") or active_wb.get("ip") or "10.200.200.1"
+    pwd = data.get("pwd") or active_wb.get("pwd") or "wirenboard"
+    try:
+        cl = paramiko.SSHClient(); cl.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        cl.connect(ip, username="root", password=pwd, timeout=4)
+        cl.exec_command("mosquitto_pub -t '/devices/stand_tare/controls/reset_btn/on' -m '1'")
+        cl.close()
+        return {"ok": True}
+    except Exception as ex:
+        return {"ok": False, "err": str(ex)}
+
 @app.get("/download")
 async def download_csv():
     if not last_csv["txt"]: return Response(content="No log yet", status_code=404)
