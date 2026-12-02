@@ -208,6 +208,10 @@ async def ws_manual(ws: WebSocket):
             cmd = f"/root/run_bench.sh --profile {mtype} --mode manual --steps 0 --hold 3600 --max-curr {max_curr} --esc-idx {esc_idx} {extra}"
             _, stdout, _ = ssh.exec_command(cmd)
             chan = stdout.channel
+            man_hdr = "Time_sec,Phase,Target_Thrust_N,Throttle_Pct,RPM,Voltage_V,Current_A,Thrust_N,Torque_Nm,Temp_C,Efficiency_g_W,K_Low,Thr_Low_Pct,Thr_Top_Pct,RPM_Low,RPM_Top,Curr_Low_A,Curr_Top_A,Temp_Low_C,Temp_Top_C"
+            man_lines = [man_hdr]
+            last_csv["name"] = time.strftime("manual_coax_%Y%m%d_%H%M%S.csv")
+            last_csv["txt"] = man_hdr + "\n"
             await ws.send_json({"log": "Ручной пульт WB8 подключён и заармирован (4 сек пауза перед стартом)."})
             while running and not chan.exit_status_ready():
                 if chan.recv_ready():
@@ -216,7 +220,19 @@ async def ws_manual(ws: WebSocket):
                         parts = ls.split("|")
                         if len(parts) >= 10:
                             _, ts_s, tg_s, th_s, cu_s, ga_s, rp_s, vl_s, tm_s, ef_s = parts[:10]
-                            await ws.send_json({"t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":float(ga_s),"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s),"rp1":int(float(parts[10])) if len(parts)>10 else int(float(rp_s)),"cu1":float(parts[11]) if len(parts)>11 else float(cu_s),"tm1":float(parts[12]) if len(parts)>12 else float(tm_s),"rp2":int(float(parts[13])) if len(parts)>13 else 0,"cu2":float(parts[14]) if len(parts)>14 else 0.0,"tm2":float(parts[15]) if len(parts)>15 else 0.0})
+                            rp1 = int(float(parts[10])) if len(parts)>10 else int(float(rp_s))
+                            cu1 = float(parts[11]) if len(parts)>11 else float(cu_s)
+                            tm1 = float(parts[12]) if len(parts)>12 else float(tm_s)
+                            rp2 = int(float(parts[13])) if len(parts)>13 else 0
+                            cu2 = float(parts[14]) if len(parts)>14 else 0.0
+                            tm2 = float(parts[15]) if len(parts)>15 else 0.0
+                            ga_f = float(ga_s)
+                            kl_f = float(last_state.get("kl", 0.0))
+                            g_low = round(max(0.0, min(100.0, ga_f + kl_f * ((ga_f / 50.0) ** 1.6))), 1)
+                            ph_str = "MAN_PID" if last_state.get("k") == "thrust" else ("MAN_THR" if last_state.get("k") == "throttle" else "MAN_IDLE")
+                            man_lines.append(f"{float(ts_s):.2f},{ph_str},{float(tg_s):.1f},{ga_f:.1f},{int(float(rp_s))},{float(vl_s):.2f},{float(cu_s):.2f},{float(th_s):.2f},0.0,{float(tm_s):.1f},{float(ef_s):.2f},{kl_f:.2f},{g_low:.1f},{ga_f:.1f},{rp1},{rp2},{cu1:.2f},{cu2:.2f},{tm1:.1f},{tm2:.1f}")
+                            last_csv["txt"] = "\n".join(man_lines) + "\n"
+                            await ws.send_json({"t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":ga_f,"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s),"rp1":rp1,"cu1":cu1,"tm1":tm1,"rp2":rp2,"cu2":cu2,"tm2":tm2})
                     elif ls:
                         await ws.send_json({"log": ls})
                 await asyncio.sleep(0.02)
