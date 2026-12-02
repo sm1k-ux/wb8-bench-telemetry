@@ -472,5 +472,4 @@ function stepKLow(d){let inp=document.getElementById("k_low_in");let nv=Math.max
 
 
 
-</script><script>window.addEventListener("DOMContentLoaded",()=>{let b=document.querySelector("button[onclick*='toggleManConn']");if(b&&!document.getElementById("btn_tare_direct")){let t=document.createElement("button");t.id="btn_tare_direct";t.type="button";t.innerText="⚖ Обнулить (Тара)";t.style.cssText="background:#0284c7;border:none;padding:10px 14px;border-radius:8px;font-weight:700;cursor:pointer;color:#fff;margin-left:8px";t.onclick=async()=>{let r=await(await fetch("/tare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ip:document.getElementById("ip").value,pwd:document.getElementById("pw").value})})).json();document.getElementById("man_st").innerText=r.ok?"Тара сброшена (0.0 Н)!":"Ошибка: "+(r.err||"");};b.parentNode.insertBefore(t,b.nextSibling);}});</script>
-</body></html>
+</script></body></html>
