@@ -32,7 +32,7 @@ def parse_csv_data(txt, custom_steps=None):
 
             ser["t"].append(round(ts, 2)); ser["tg"].append(round(tgt, 2)); ser["th"].append(round(th, 2))
             ser["cu"].append(round(cur, 2)); ser["ef"].append(round(eff if th>0.5 else 0.0, 2))
-            ser["ga"].append(round(thr, 1)); ser["rp"].append(rpm); ser["vl"].append(round(vlt, 2)); raw_rows.append({"t": round(ts, 2), "ph": ph or "—", "tg": round(tgt, 1), "ga": round(thr, 1), "th": round(th, 2), "rp": rpm, "cu": round(cur, 2), "vl": round(vlt, 1), "tm": round(tmp, 1), "ef": round(eff, 2)})
+            ser["ga"].append(round(thr, 1)); ser["rp"].append(rpm); ser["vl"].append(round(vlt, 2)); raw_rows.append({"t": round(ts, 2), "ph": ph or "—", "tg": round(tgt, 1), "ga": round(thr, 1), "th": round(th, 2), "rp": rpm, "cu": round(cur, 2), "vl": round(vlt, 1), "tm": round(tmp, 1), "ef": round(eff, 2), "kl": r.get("K_Low") or "—", "gl": r.get("Thr_Low_Pct") or "", "gt": r.get("Thr_Top_Pct") or "", "rl": r.get("RPM_Low") or "", "rt": r.get("RPM_Top") or "", "cl": r.get("Curr_Low_A") or "", "ct": r.get("Curr_Top_A") or ""})
 
             if vlt > 10.0:
                 if v_start is None: v_start = vlt

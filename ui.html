@@ -165,10 +165,10 @@ function setTblMode(m){
 function renderTbl(){
   const hd=document.getElementById("th_head"), tb=document.getElementById("tb");
   if(tblMode==="raw"){
-    hd.innerHTML="<tr><th>Время (с)</th><th>Фаза</th><th>Уставка</th><th>Газ (%)</th><th>Тяга (Н)</th><th>RPM</th><th>Ток (А)</th><th>Вольт (В)</th><th>Темп (°C)</th><th>КПД (г/Вт)</th></tr>";
+    hd.innerHTML="<tr><th>Время (с)</th><th>Фаза</th><th>Уставка</th><th>Коэф K</th><th>Газ Н/В (%)</th><th>Тяга (Н)</th><th>RPM Н/В</th><th>Ток Н/В (А)</th><th>Вольт (В)</th><th>Темп (°C)</th><th>КПД (г/Вт)</th></tr>";
     let flt=document.getElementById("ph_flt").value;
     let rows=lastRaw.filter(r=>flt==="ALL"||r.ph===flt);
-    tb.innerHTML=rows.length?rows.map(r=>`<tr><td>${r.t}</td><td style="color:#94a3b8">${r.ph}</td><td>${r.tg}</td><td style="color:#fb923c">${r.ga}%</td><td style="color:#38bdf8"><b>${r.th}</b></td><td style="color:#a78bfa">${r.rp}</td><td style="color:#f87171">${r.cu}</td><td>${r.vl}</td><td>${r.tm}</td><td style="color:#34d399"><b>${r.ef}</b></td></tr>`).join(""):"<tr><td colspan=10 style='text-align:center;color:#64748b'>Нет строк для выбранного фильтра</td></tr>";
+    tb.innerHTML=rows.length?rows.map(r=>{let gS=(r.gl!==""&&r.gt!=="")?`${r.gl}/${r.gt}%`:`${r.ga}%`;let rS=(r.rl!==""&&r.rt!=="")?`${r.rl}/${r.rt}`:`${r.rp}`;let cS=(r.cl!==""&&r.ct!=="")?`${r.cl}/${r.ct}`:`${r.cu}`;return `<tr><td>${r.t}</td><td style="color:#94a3b8">${r.ph}</td><td>${r.tg}</td><td style="color:#fbbf24"><b>${r.kl??"—"}</b></td><td style="color:#fb923c">${gS}</td><td style="color:#38bdf8"><b>${r.th}</b></td><td style="color:#a78bfa">${rS}</td><td style="color:#f87171">${cS}</td><td>${r.vl}</td><td>${r.tm}</td><td style="color:#34d399"><b>${r.ef}</b></td></tr>`;}).join(""):"<tr><td colspan=11 style='text-align:center;color:#64748b'>Нет строк для выбранного фильтра</td></tr>";
   } else {
     hd.innerHTML="<tr><th>Ступень</th><th>Средняя тяга</th><th>Средний газ</th><th>Обороты (RPM)</th><th>Ток Холла (А)</th><th>Напряжение (В)</th><th>Тяга / Ток</th><th>КПД (г/Вт)</th></tr>";
     tb.innerHTML=lastSteps.length?lastSteps.map(r=>`<tr><td><b>${r.st}</b></td><td style="color:#38bdf8"><b>${r.th} Н</b></td><td style="color:#fb923c">${r.thr}%</td><td>${r.rpm}</td><td style="color:#f87171">${r.cu} А</td><td>${r.vl} В</td><td>${r.na} Н/А</td><td style="color:#34d399"><b>${r.ef} г/Вт</b></td></tr>`).join(""):"<tr><td colspan=8 style='text-align:center;color:#64748b'>Нет установившихся ступеней</td></tr>";
