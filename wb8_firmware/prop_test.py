@@ -248,7 +248,7 @@ writer.writerow((
 
     "Time_sec", "Phase", "Target_Thrust_N", "Throttle_Pct", "RPM",
 
-    "Voltage_V", "Current_A", "Thrust_N", "Torque_Nm", "Temp_C", "Efficiency_g_W"
+    "Voltage_V", "Current_A", "Thrust_N", "Torque_Nm", "Temp_C", "Efficiency_g_W", "K_Low", "Thr_Low_Pct", "Thr_Top_Pct", "RPM_Low", "RPM_Top", "Curr_Low_A", "Curr_Top_A", "Temp_Low_C", "Temp_Top_C"
 
 ))
 
@@ -341,7 +341,7 @@ def maybe_log():
 
             elapsed, phase, round(target_thrust, 1), round(actual_pct, 1), esc_rpm,
 
-            esc_volt, esc_curr, round(filtered_thrust, 2), round(torque_val, 2), esc_temp, eff_g_w
+            esc_volt, esc_curr, round(filtered_thrust, 2), round(torque_val, 2), esc_temp, eff_g_w, round(K_LOW, 2), round(max(0.0, min(100.0, actual_pct + K_LOW * ((actual_pct / 50.0) ** 1.6))), 1), round(actual_pct, 1), esc1_rpm, esc2_rpm, round(esc1_curr, 2), round(esc2_curr, 2), round(esc1_temp, 1), round(esc2_temp, 1)
 
         ))
 
