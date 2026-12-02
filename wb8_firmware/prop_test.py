@@ -347,6 +347,7 @@ def maybe_log():
 
 
 
+        csv_file.flush()
         mq.publish("/devices/stand_tare/controls/rpm", str(esc_rpm))
 
         mq.publish("/devices/dronecan_18_dronecan/controls/rpm", str(esc_rpm))
