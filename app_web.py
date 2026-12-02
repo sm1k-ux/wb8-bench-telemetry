@@ -140,7 +140,7 @@ async def tare_sensor(data: dict = {}):
     try:
         cl = paramiko.SSHClient(); cl.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         cl.connect(ip, username="root", password=pwd, timeout=4)
-        _, out, _ = cl.exec_command("mosquitto_pub -t '/devices/stand_tare/controls/tare_seq/on' -m "$(date +%s%N)"")
+        _, out, _ = cl.exec_command(f"mosquitto_pub -t '/devices/stand_tare/controls/tare_seq/on' -m '{time.time()}'")
         out.channel.recv_exit_status()
         cl.close()
         return {"ok": True}
