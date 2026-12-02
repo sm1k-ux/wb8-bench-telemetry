@@ -389,7 +389,7 @@ async def ws_ep(ws: WebSocket):
                     break
                 await asyncio.sleep(0.05)
             rc = chan.recv_exit_status()
-            if rc != 0 and err_buf:
+            if rc != 0 and err_buf and not stop_flag:
                 await ws.send_json({"done":1,"stop":1,"log":"Ошибка на WB8: " + " | ".join(err_buf)[-200:]})
                 ssh.close(); return
             sftp = ssh.open_sftp()

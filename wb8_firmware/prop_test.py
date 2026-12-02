@@ -382,7 +382,7 @@ def send_throttle_pct(pct):
         if ESC2_INDEX >= 0 and ESC2_INDEX != ESC_INDEX:
             cmds = list((0,) * (max(ESC_INDEX, ESC2_INDEX) + 1))
             if pct > 0.0:
-                cmds[ESC_INDEX] = int((max(0.0, min(100.0, pct * K_LOW)) / 100.0) * 8191)
+                cmds[ESC_INDEX] = int((max(0.0, min(100.0, pct + K_LOW * ((pct / 50.0) ** 1.6))) / 100.0) * 8191)
                 cmds[ESC2_INDEX] = int((pct / 100.0) * 8191)
         else:
             raw = int((pct / 100.0) * 8191)
