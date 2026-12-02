@@ -220,7 +220,7 @@ mq.subscribe([(TOPIC_THRUST, 0), (TOPIC_TORQUE, 0)])
 
 mq.loop_start()
 time.sleep(0.3)
-mq.publish("/wb_bench/tare_now", "1"); mq.publish("/devices/stand_tare/controls/reset_btn", "0"); time.sleep(0.05); mq.publish("/devices/stand_tare/controls/reset_btn/on", "1")
+mq.publish("/devices/stand_tare/controls/tare_seq/on", str(time.time())); mq.publish("/devices/stand_tare/controls/reset_btn", "0"); time.sleep(0.05); mq.publish("/devices/stand_tare/controls/reset_btn/on", "1")
 raw_thrust = 0.0; filtered_thrust = 0.0; torque_val = 0.0
 
 
