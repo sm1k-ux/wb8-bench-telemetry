@@ -1,0 +1,2 @@
+Time_sec,Phase,Target_Thrust_N,Throttle_Pct,RPM,Voltage_V,Current_A,Thrust_N,Torque_Nm,Temp_C,Efficiency_g_W
+0.02,ARM,0.0,0.0,0,56.31,0.0,0.0,0.0,43.6,0.0
