@@ -105,7 +105,7 @@ DEFAULT_CFG = {
         {"id": "8017_KV120_V120", "name": "Взлётный: KV120 + V120", "mtype": "lift", "esc": 5},
         {"id": "TMotor_KV170_M260", "name": "Маршевый: T-Motor KV170 + M260", "mtype": "cruise", "esc": 8}
     ],
-    "presets": [
+    "presets": [{"id": "factory_v30x12", "name": "Заводской: 2x V30x12 (20→100→20%)", "cat": "prop", "mode": "throttle", "steps": "20, 30, 40, 50, 60, 70, 80, 90, 100, 90, 80, 70, 60, 50, 40, 30, 20", "hold": 3, "max_c": 135, "max_g": 100}, 
         {"id": "p1", "name": "Взлётный: С винтом (20→100 Н)", "mtype": "lift", "cat": "prop", "steps": "20, 40, 60, 80, 100, 80, 60, 40, 20", "hold": 7, "max_c": 100},
         {"id": "p2", "name": "Взлётный: Без винта (15→40%)", "mtype": "lift", "cat": "noprop", "steps": "15, 20, 25, 30, 35, 40, 35, 30, 25, 20, 15", "hold": 5, "max_c": 15},
         {"id": "p3", "name": "Маршевый: С винтом (20→80 Н)", "mtype": "cruise", "cat": "prop", "steps": "20, 40, 60, 80, 60, 40, 20", "hold": 7, "max_c": 80},
