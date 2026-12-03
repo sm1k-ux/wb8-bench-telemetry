@@ -103,11 +103,12 @@
       "id": "factory_v30x12",
       "name": "Заводской: 2x V30x12 (20→100→20%)",
       "mtype": "lift",
-      "cat": "prop",
+      "cat": "noprop",
       "steps": "20, 30, 40, 50, 60, 70, 80, 90, 100, 90, 80, 70, 60, 50, 40, 30, 20",
       "hold": 3,
       "max_c": 135,
-      "max_g": 100
+      "max_g": 100,
+      "mode": "throttle"
     }
   ],
   "tuning": {
