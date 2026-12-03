@@ -1,0 +1,486 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>WB стенд</title><style>
+body{background:#090d16;color:#e2e8f0;font-family:-apple-system,sans-serif;margin:0;padding:18px}
+.top{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.cfg-bar{display:flex;gap:10px;align-items:center;background:#111827;border:1px solid #1f2937;padding:10px 14px;border-radius:10px;margin-bottom:10px;flex-wrap:wrap;font-size:12px}
+.grp{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select,input{background:#1e293b;color:#fff;border:1px solid #334155;padding:7px 11px;border-radius:8px;font-weight:600;font-size:13px}
+button{cursor:pointer}.go{background:#7c3aed;border:none}.st-btn{background:#dc2626;border:none}.up{background:#2563eb;border:none}.dl{background:#16a34a;border:none}
+.st{background:#111827;border:1px solid #1f2937;padding:10px 14px;border-radius:8px;color:#38bdf8;margin-bottom:10px;font-size:13px}
+.insights{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
+.ins-card{background:linear-gradient(135deg,#111827,#162033);border:1px solid #263348;border-radius:10px;padding:10px 14px;font-size:12px}
+.ins-card b{display:block;font-size:15px;color:#f8fafc;margin-top:3px}
+.kpis{display:grid;grid-template-columns:1.35fr repeat(5,1fr);gap:10px;margin-bottom:10px}
+.card{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:12px}
+.lbl{font-size:11px;color:#94a3b8}.val{font-size:23px;font-weight:800;margin-top:4px}
+.chart-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.tab-btn{background:#1e293b;border:1px solid #334155;padding:5px 12px;font-size:12px}.tab-btn.act{background:#2563eb;border-color:#3b82f6}
+#box{width:100%;height:480px;background:#111827;border:1px solid #1f2937;border-radius:10px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;background:#111827;border-radius:10px;overflow:hidden;border:1px solid #1f2937}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1f2937;font-size:13px}th{background:#0f172a;color:#94a3b8}
+</style></head><body>
+<div class="top"><div class="grp"><strong style="font-size:17px">WB стенд</strong>
+<select id="mtype" onchange="applyMType()" style="border-color:#34d399;color:#34d399"><option value="cruise">Маршевый мотор</option><option value="lift" selected>Взлётный мотор</option></select>
+<select id="cat" onchange="applyCat()" style="border-color:#38bdf8;color:#38bdf8"><option value="prop">С винтом (ПИД тяги)</option><option value="noprop">Без винта (Холостой ход %)</option></select>
+<input type="hidden" id="src" value="wb">
+<span id="wb_cfg" style="display:inline-flex;gap:6px;align-items:center">
+  <input id="ip" value="10.200.200.1" style="width:110px">
+  <input id="pwd" type="password" value="wirenboard" style="width:90px">
+  <select id="esc_idx" title="ID регулятора ESC"><option value="5">ESC ID: 5 (Node 6)</option><option value="7">ESC ID: 7</option><option value="4">ESC ID: 4</option><option value="8">ESC ID: 8</option></select>
+  <button style="background:#0284c7;border:none" onclick="scanEsc()">🔍 Найти моторы</button><span style="color:#94a3b8;font-size:12px" title="Второй (верхний) мотор для соосной спарки">Верхн. ESC:</span><select id="esc2_idx" style="background:#0f172a;color:#38bdf8;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-weight:700" onchange="saveCoax()"><option value="-1">Выкл (1 мотор)</option><option value="0">ID 0</option><option value="1">ID 1</option><option value="2">ID 2</option><option value="3">ID 3</option><option value="4">ID 4</option><option value="5">ID 5</option><option value="6">ID 6</option><option value="7">ID 7</option><option value="8">ID 8</option></select><span style="color:#94a3b8;font-size:12px" title="Коэффициент компенсации нижнего мотора (1.00 = синхронно)">Коэф. нижн.:</span><input id="k_low_in" type="number" step="0.5" min="-25" max="25" value="0.0" style="width:56px;background:#0f172a;color:#fbbf24;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-weight:700" onchange="saveCoax()"><span style="position:relative;display:inline-block"><button type="button" onclick="let p=document.getElementById('kl_pop');p.style.display=p.style.display==='block'?'none':'block'" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:50%;width:20px;height:20px;padding:0;font-size:12px;font-weight:700;cursor:pointer;line-height:18px" title="Пояснение по настройке коэффициента">?</button><div id="kl_pop" style="display:none;position:absolute;top:28px;right:0;width:370px;background:#0f172a;border:1px solid #38bdf8;border-radius:8px;padding:12px;color:#e2e8f0;font-size:12px;line-height:1.45;z-index:9999;box-shadow:0 10px 25px rgba(0,0,0,0.7)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="color:#38bdf8;font-size:13px">Нелинейная кривая нижнего мотора (K)</b><span onclick="document.getElementById('kl_pop').style.display='none'" style="cursor:pointer;color:#94a3b8;font-weight:700;padding:0 4px">✕</span></div><div><b>Газ_нижн = Газ_верх + K × (Газ_верх / 50)<sup>1.6</sup></b></div><div style="color:#fbbf24;margin-top:4px">K — добавка в % на половине газа (50%):</div><ul style="margin:6px 0;padding-left:16px"><li><b>0.0</b> — строго синхронно (первый базовый прогон: 15/15%, 50/50%).</li><li><b>+6.0 … +9.5</b> (ориентир <b>+7.5</b>) — догрузить нижний винт на максимум КПД (на 15% даст +1.1%, на 50% даст +7.5%).</li><li><b>&lt; 0.0</b> — придушить нижний винт, если перегружен.</li></ul><div style="color:#94a3b8;font-size:11px"><b>Ориентир:</b> на K=0.0 сними базу на 172 Н / 208 Н, затем щёлкай +0.5% до минимума тока АКБ и пика КПД.</div></div></span><button id="rev_btn" hidden style="background:#334155;border:1px solid #475569;color:#e2e8f0;font-weight:700" onclick="toggleRev()" title="Переключение направления (только при остановленном моторе)">🔄 ПРЯМОЕ</button>
+</span>
+<select id="motor_sel" title="Модель мотора" style="border-color:#a78bfa;color:#e2e8f0">
+  <option value="8017_KV120">Взлётный: 8017 KV120</option>
+  <option value="Lift_Custom">Взлётный: Другой</option>
+</select>
+<select id="m" onchange="applyPreset()"><option value="thrust">Пресет: Лесенка тяги (20→80 Н)</option><option value="throttle">Пресет: Лесенка газа (20→100%)</option><option value="endurance">Пресет: Ресурс 40 Н</option><option value="custom">Своя программа теста</option></select>
+<button class="go" onclick="go()">▶ Старт</button><button class="st-btn" onclick="fetch('/stop',{method:'POST'})">■ СТОП</button></div>
+<div class="grp"><input type="file" id="fc" hidden onchange="upCsv(this)"><div class="grp" style="background:#0f172a;padding:3px;border-radius:8px;border:1px solid #334155"><button id="tab_auto" style="background:#2563eb;border:none;padding:5px 10px" onclick="switchView('auto')">📊 Автотесты</button><button id="tab_man" style="background:transparent;border:none;padding:5px 10px" onclick="switchView('man')">🎛 Ручной пульт</button></div><button class="up" onclick="fc.click()">Загрузить CSV</button><button class="dl" onclick="window.location.href='/download'">⬇ Скачать CSV</button><button style="background:#475569;border:none" onclick="openSettings()">⚙ Настройки и пресеты</button></div></div>
+<div class="cfg-bar"><span id="steps_lbl">Ступени тяги (Н):</span> <input id="steps_in" value="20, 40, 60, 80, 60, 40, 20" style="width:200px"></span><span>Удержание (сек): <input id="hold_in" type="number" value="2" step="0.5" min="0.5" style="width:60px"></span><span>Отсечка тока (А): <input id="maxc_in" type="number" value="45" step="1" min="5" style="width:60px"></span></div>
+<div class="st" id="st">Готов к работе. Загрузи лог с WB8 или запусти тест.</div>
+<div class="insights"><div class="ins-card">Оптимум КПД (точка)<b id="ins_best" style="color:#34d399">—</b></div><div class="ins-card">Пиковая мощность<b id="ins_w" style="color:#f87171">—</b></div><div class="ins-card">Просадка батареи 14S<b id="ins_v" style="color:#fbbf24">—</b></div><div class="ins-card">Длительность / Точки<b id="ins_t" style="color:#38bdf8">—</b></div></div>
+<div class="kpis"><div class="card"><div class="lbl">ЦЕЛЕВАЯ / ТЕКУЩАЯ ТЯГА</div><div class="val" id="k1" style="color:#38bdf8">0.0 Н</div></div><div class="card"><div class="lbl">ТЕКУЩИЙ ГАЗ</div><div class="val" id="k6" style="color:#fb923c">0.0 %</div></div><div class="card"><div class="lbl">ТЕКУЩИЙ ТОК</div><div class="val" id="k2" style="color:#f87171">0.0 А</div></div><div class="card"><div class="lbl">ТЕКУЩИЙ RPM</div><div class="val" id="k3" style="color:#a78bfa">0 RPM</div></div><div class="card"><div class="lbl">ТЕКУЩИЙ КПД</div><div class="val" id="k4" style="color:#34d399">0.00 г/Вт</div></div><div class="card"><div class="lbl">ТЕМП ESC</div><div class="val" id="k5" style="color:#fbbf24">0.0 °C</div></div></div>
+<div class="chart-hdr"><strong style="font-size:13px;color:#94a3b8">ТЕЛЕМЕТРИЯ СТЕНДА</strong><div class="grp"><button id="btn_t1" class="tab-btn act" onclick="setChartMode('time')">График во времени</button><button id="btn_t2" class="tab-btn" onclick="setChartMode('curve')">Сравнение ступеней (Столбцы)</button><button id="btn_res" class="tab-btn" onclick="toggleRes()">Шаг: 0.05 с (ВКЛ)</button></div></div>
+<div id="box"><canvas id="cv"></canvas></div>
+<div class="chart-hdr" style="margin-top:14px">
+  <div class="grp">
+    <button id="btn_m_raw" class="tab-btn act" onclick="setTblMode('raw')">Весь лог построчно (как в Excel)</button>
+    <button id="btn_m_stp" class="tab-btn" onclick="setTblMode('steps')">Сводка по ступеням</button>
+  </div>
+  <div class="grp" id="flt_box">
+    <span style="font-size:12px;color:#94a3b8">Фильтр фазы:</span>
+    <select id="ph_flt" onchange="renderTbl()" style="padding:4px 8px;font-size:12px">
+      <option value="ALL">Все строки</option>
+      <option value="HOLD">Только HOLD</option>
+      <option value="PID_RUN">Только PID_RUN</option>
+      <option value="RAMP">Только RAMP</option>
+      <option value="TEST">Только TEST</option>
+    </select>
+  </div>
+</div>
+<div style="max-height:420px;overflow-y:auto;border:1px solid #1f2937;border-radius:10px">
+  <table style="border:none;border-radius:0"><thead id="th_head" style="position:sticky;top:0;z-index:2"></thead><tbody id="tb"></tbody></table>
+</div><script>
+const box=document.getElementById("box"),cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+let rawD={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]}, d={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};
+let lastSteps=[], lastRaw=[], tblMode="raw", hoverIdx=-1, chartMode="time", hiRes=true, zStart=0, zEnd=1, isDrag=false, dragX=0, dS=0, dE=1;
+cv.style.cursor="grab";
+
+function buildSeries(){
+  if(!hiRes || rawD.t.length<2){ d=rawD; return; }
+  let out={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[]};
+  let t0=rawD.t.at(0), t1=rawD.t.at(-1), idx=0;
+  for(let curT=t0; curT<=t1+0.001; curT=Math.round((curT+0.05)*100)/100){
+    while(idx<rawD.t.length-2 && rawD.t.at(idx+1)<curT) idx++;
+    let ta=rawD.t.at(idx), tb=rawD.t.at(idx+1);
+    let k=(tb>ta)?Math.max(0,Math.min(1,(curT-ta)/(tb-ta))):0;
+    const lerp=(arr)=>arr&&arr.length>idx+1 ? +(arr.at(idx)+(arr.at(idx+1)-arr.at(idx))*k).toFixed(2) : (arr&&arr.length?arr.at(idx):0);
+    out.t.push(curT); out.tg.push(lerp(rawD.tg)); out.th.push(lerp(rawD.th));
+    out.cu.push(lerp(rawD.cu)); out.ef.push(lerp(rawD.ef)); out.ga.push(lerp(rawD.ga));
+    out.rp.push(Math.round(lerp(rawD.rp))); out.vl.push(lerp(rawD.vl));
+  }
+  d=out;
+}
+function toggleRes(){
+  hiRes=!hiRes;
+  document.getElementById("btn_res").innerText=hiRes?"Шаг: 0.05 с (ВКЛ)":"Шаг: Оригинал";
+  document.getElementById("btn_res").className="tab-btn"+(hiRes?" act":"");
+  buildSeries(); draw();
+}
+cv.addEventListener("wheel",e=>{
+  if(d.t.length<5)return; e.preventDefault();
+  let r=cv.getBoundingClientRect(), pw=box.clientWidth-104;
+  let pos=Math.max(0,Math.min(1,(e.clientX-r.left-52)/pw));
+  let span=zEnd-zStart, factor=e.deltaY>0?1.3:0.75;
+  let newSpan=Math.max(0.015,Math.min(1,span*factor));
+  let center=zStart+pos*span;
+  zStart=Math.max(0,center-pos*newSpan);
+  zEnd=Math.min(1,zStart+newSpan);
+  if(zEnd-zStart<newSpan)zStart=Math.max(0,zEnd-newSpan);
+  draw();
+},{passive:false});
+cv.addEventListener("dblclick",()=>{zStart=0;zEnd=1;draw();});
+cv.addEventListener("mousedown",e=>{
+  if(e.button!==0 || d.t.length<2)return;
+  isDrag=true; dragX=e.clientX; dS=zStart; dE=zEnd; cv.style.cursor="grabbing";
+});
+window.addEventListener("mouseup",()=>{if(isDrag){isDrag=false; cv.style.cursor="grab";}});
+cv.addEventListener("mousemove",e=>{
+  if(d.t.length<2)return;
+  let r=cv.getBoundingClientRect(), pw=box.clientWidth-104;
+  if(isDrag){
+    let dx=e.clientX-dragX, span=dE-dS, shift=(dx/pw)*span;
+    let ns=dS-shift, ne=dE-shift;
+    if(ns<0){ne-=ns; ns=0;}
+    if(ne>1){ns-=(ne-1); ne=1;}
+    zStart=Math.max(0,ns); zEnd=Math.min(1,ne);
+    draw(); return;
+  }
+  let x=e.clientX-r.left;
+  let fMin=d.t.at(0), fMax=Math.max(fMin+0.1, d.t.at(-1)); let tMin=fMin+(fMax-fMin)*zStart, tMax=fMin+(fMax-fMin)*zEnd;
+  let targetT=tMin+Math.max(0,Math.min(1,(x-52)/pw))*(tMax-tMin);
+  let bestI=0, bestD=1e9;
+  for(let i=0;i<d.t.length;i++){let diff=Math.abs(d.t.at(i)-targetT);if(diff<bestD){bestD=diff;bestI=i;}}
+  hoverIdx=bestI;draw();
+});
+cv.addEventListener("mouseleave",()=>{if(!isDrag){hoverIdx=-1;draw();}});
+function setChartMode(m){chartMode=m;document.getElementById("btn_t1").className="tab-btn"+(m==="time"?" act":"");document.getElementById("btn_t2").className="tab-btn"+(m==="curve"?" act":"");draw();}
+function togWb(){document.getElementById("wb_cfg").style.display=true?"inline-flex":"none";}
+async function scanEsc(){
+  document.getElementById("st").innerText="Сканирую шину DroneCAN на WB8 (2 сек)...";
+  let res=await(await fetch("/scan_esc",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value})})).json();
+  if(!res.ok){document.getElementById("st").innerText="Ошибка сканирования: "+res.err;return;}
+  if(!res.escs.length){document.getElementById("st").innerText="Активные ESC на шине не найдены (проверь питание 14S).";return;}
+  let sel=document.getElementById("esc_idx");
+  sel.innerHTML=res.escs.map(x=>`<option value="${x.idx}">ESC ID: ${x.idx} (${x.v})</option>`).join("");
+  document.getElementById("st").innerText="Найдены регуляторы на шине: "+res.escs.map(x=>`ID ${x.idx} (${x.v})`).join(", ");
+}
+function applyMType(){
+  let mt=document.getElementById("mtype").value, ms=document.getElementById("motor_sel"), ei=document.getElementById("esc_idx");
+  if(mt==="lift"){
+    ms.innerHTML='<option value="8017_KV120">Взлётный: 8017 KV120</option><option value="Lift_Custom">Взлётный: Другой</option>';
+    if([...ei.options].some(o=>o.value==="5")) ei.value="5";
+  } else {
+    ms.innerHTML='<option value="280120">Маршевый: 280120</option><option value="140120">Маршевый: 140120</option><option value="Cruise_Custom">Маршевый: Другой</option>';
+    if([...ei.options].some(o=>o.value==="4")) ei.value="4";
+  }
+}
+function applyCat(){
+  let c=document.getElementById("cat").value, m=document.getElementById("m"), si=document.getElementById("steps_in"), hi=document.getElementById("hold_in"), mc=document.getElementById("maxc_in");
+  if(c==="noprop"){
+    m.value="throttle"; si.value="15, 25, 35, 45, 35, 25, 15"; hi.value="3"; mc.value="15";
+    document.getElementById("steps_lbl").innerText="Ступени газа (%):";document.getElementById("st").innerText="Режим БЕЗ ВИНТА: уставка строго в % газа (лимит тока 15 А).";
+  } else {
+    m.value="thrust"; si.value="20, 40, 60, 80, 60, 40, 20"; hi.value="7"; mc.value="80";
+    document.getElementById("steps_lbl").innerText="Ступени тяги (Н):";document.getElementById("st").innerText="Режим С ВИНТОМ: активна эталонная ПИД-регуляция по тяге (Н).";
+  }
+}
+function applyPreset(){let m=document.getElementById("m").value,si=document.getElementById("steps_in"),hi=document.getElementById("hold_in");if(m==="thrust"){si.value="20, 40, 60, 80, 60, 40, 20";hi.value="2";}else if(m==="throttle"){si.value="20, 40, 60, 80, 100, 60, 20";hi.value="2";}else if(m==="endurance"){si.value="40";hi.value="10";}}
+function setTblMode(m){
+  tblMode=m;
+  document.getElementById("btn_m_raw").className="tab-btn"+(m==="raw"?" act":"");
+  document.getElementById("btn_m_stp").className="tab-btn"+(m==="steps"?" act":"");
+  document.getElementById("flt_box").style.display=m==="raw"?"flex":"none";
+  renderTbl();
+}
+function renderTbl(){
+  const hd=document.getElementById("th_head"), tb=document.getElementById("tb");
+  if(tblMode==="raw"){
+    hd.innerHTML="<tr><th>Время (с)</th><th>Фаза</th><th>Уставка</th><th>Коэф K</th><th>Газ Н/В (%)</th><th>Тяга (Н)</th><th>RPM Н/В</th><th>Ток Н/В (А)</th><th>Вольт (В)</th><th>Темп (°C)</th><th>КПД (г/Вт)</th></tr>";
+    let flt=document.getElementById("ph_flt").value;
+    let rows=lastRaw.filter(r=>flt==="ALL"||r.ph===flt);
+    tb.innerHTML=rows.length?rows.map(r=>{let gS=(r.gl!=null&&r.gl!==""&&r.gt!=null&&r.gt!=="")?`${r.gl}/${r.gt}%`:`${r.ga}%`;let rS=(r.rl!=null&&r.rl!==""&&r.rt!=null&&r.rt!=="")?`${r.rl}/${r.rt}`:`${r.rp}`;let cS=(r.cl!=null&&r.cl!==""&&r.ct!=null&&r.ct!=="")?`${r.cl}/${r.ct}`:`${r.cu}`;return `<tr><td>${r.t}</td><td style="color:#94a3b8">${r.ph}</td><td>${r.tg}</td><td style="color:#fbbf24"><b>${r.kl??"—"}</b></td><td style="color:#fb923c">${gS}</td><td style="color:#38bdf8"><b>${r.th}</b></td><td style="color:#a78bfa">${rS}</td><td style="color:#f87171">${cS}</td><td>${r.vl}</td><td>${r.tm}</td><td style="color:#34d399"><b>${r.ef}</b></td></tr>`;}).join(""):"<tr><td colspan=11 style='text-align:center;color:#64748b'>Нет строк для выбранного фильтра</td></tr>";
+  } else {
+    hd.innerHTML="<tr><th>Ступень</th><th>Средняя тяга</th><th>Средний газ</th><th>Обороты (RPM)</th><th>Ток Холла (А)</th><th>Напряжение (В)</th><th>Тяга / Ток</th><th>КПД (г/Вт)</th></tr>";
+    tb.innerHTML=lastSteps.length?lastSteps.map(r=>`<tr><td><b>${r.st}</b></td><td style="color:#38bdf8"><b>${r.th} Н</b></td><td style="color:#fb923c">${r.thr}%</td><td>${r.rpm}</td><td style="color:#f87171">${r.cu} А</td><td>${r.vl} В</td><td>${r.na} Н/А</td><td style="color:#34d399"><b>${r.ef} г/Вт</b></td></tr>`).join(""):"<tr><td colspan=8 style='text-align:center;color:#64748b'>Нет установившихся ступеней</td></tr>";
+  }
+}
+function setTbl(rows, raw){lastSteps=rows||[]; if(raw!==undefined)lastRaw=raw; renderTbl();}
+function draw(){
+  const w=box.clientWidth,h=box.clientHeight;cv.width=w;cv.height=h;ctx.clearRect(0,0,w,h);
+  const pl=52,pr=52,pw=w-pl-pr;
+  if(chartMode==="curve"){
+    const pt=28,pb=24,ph=h-pt-pb;
+    if(!lastSteps.length){ctx.fillStyle="#64748b";ctx.font="14px sans-serif";ctx.fillText("Нет данных по ступеням",pl,pt+40);return;}
+    let maxV=Math.ceil(Math.max(10,...lastSteps.map(r=>Math.max(r.th,r.cu,r.ef)))/10)*10;
+    ctx.strokeStyle="#1e293b";ctx.lineWidth=1;ctx.font="11px sans-serif";
+    for(let i=0;i<=4;i++){let y=pt+ph/4*i;ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(w-pr,y);ctx.stroke();ctx.fillStyle="#64748b";ctx.fillText(String(Math.round(maxV-i*(maxV/4))),8,y+4);}
+    const leg=[["Тяга (Н)","#38bdf8"],["Ток (А)","#f87171"],["КПД (г/Вт)","#34d399"]];
+    let lx=pl;for(let it of leg){ctx.fillStyle=it.at(1);ctx.fillRect(lx,10,12,3);ctx.fillStyle="#cbd5e1";ctx.fillText(it.at(0),lx+16,15);lx+=115;}
+    let grpW=pw/lastSteps.length, bw=Math.min(36, grpW*0.24);
+    lastSteps.forEach((r,idx)=>{
+      let cx=pl+grpW*(idx+0.5);
+      let bars=[{v:r.th,c:"#38bdf8"},{v:r.cu,c:"#f87171"},{v:r.ef,c:"#34d399"}];
+      bars.forEach((b,bi)=>{
+        let bx=cx+(bi-1)*(bw+4)-bw/2, bh=Math.min(1,Math.max(0,b.v)/maxV)*ph, by=pt+ph-bh;
+        ctx.fillStyle=b.c;ctx.beginPath();ctx.roundRect(bx,by,bw,bh,4);ctx.fill();
+        ctx.fillStyle="#f8fafc";ctx.font="bold 11px sans-serif";ctx.textAlign="center";ctx.fillText(String(b.v),bx+bw/2,by-5);
+      });
+      ctx.fillStyle="#94a3b8";ctx.font="bold 12px sans-serif";ctx.textAlign="center";ctx.fillText(r.st,cx,h-6);
+    });
+    ctx.textAlign="left";return;
+  }
+
+  let n=d.t.length;
+  let fMin=n>0?d.t.at(0):0, fMax=n>1?Math.max(fMin+0.1,d.t.at(-1)):10; let tMin=fMin+(fMax-fMin)*zStart, tMax=fMin+(fMax-fMin)*zEnd;
+  let getX=tVal=>pl+((tVal-tMin)/(tMax-tMin))*pw;
+
+  let max1=Math.ceil(Math.max(10,...d.tg,...d.th,...(d.ga||[]),...(d.gl||[]),...(d.gt||[]))/10)*10;
+  let maxRpm=Math.ceil(Math.max(1000,...(d.rp||[]),...(d.rl||[]),...(d.rt||[]))/1000)*1000;
+  let maxCu=Math.ceil(Math.max(5,...d.cu,...(d.cl||[]),...(d.ct||[]))/5)*5;
+  let validEff=(d.ef||[]).filter(v=>v>0 && v<=35);
+  let maxEf=Math.ceil(Math.max(5,...validEff)/5)*5;
+
+  let isDual=(d.rt&&d.rt.some(v=>v>0))||(d.ct&&d.ct.some(v=>v>0));
+  const panels=[
+    {y0:18, hh:135, title:"1. ТЯГА (Н) И ГАЗ (%)", lMax:max1, lCol:"#38bdf8", rMax:100, rCol:"#fb923c", lines: isDual ? [
+      {arr:d.tg, mx:max1, c:"#64748b", lw:1.4, name:"Уставка"},
+      {arr:d.th, mx:max1, c:"#38bdf8", lw:2.4, name:"Тяга (Н)"},
+      {arr:d.gl||d.ga||[], mx:100, c:"#fb923c", lw:2.0, name:"Газ Нижн (%)"},
+      {arr:d.gt||d.ga||[], mx:100, c:"#facc15", lw:1.8, name:"Газ Верхн (%)"}
+    ] : [
+      {arr:d.tg, mx:max1, c:"#64748b", lw:1.4, name:"Уставка"},
+      {arr:d.th, mx:max1, c:"#38bdf8", lw:2.4, name:"Тяга (Н)"},
+      {arr:d.ga||[], mx:100, c:"#fb923c", lw:2.0, name:"Газ (%)"}
+    ]},
+    {y0:176, hh:135, title:"2. ОБОРОТЫ (RPM) И ТОК (А)", lMax:maxRpm, lCol:"#a78bfa", rMax:maxCu, rCol:"#f87171", lines: isDual ? [
+      {arr:d.rl||[], mx:maxRpm, c:"#a78bfa", lw:2.2, name:"RPM Нижн"},
+      {arr:d.rt||[], mx:maxRpm, c:"#60a5fa", lw:2.0, name:"RPM Верхн"},
+      {arr:d.cl||[], mx:maxCu, c:"#f87171", lw:2.2, name:"Ток Нижн (А)"},
+      {arr:d.ct||[], mx:maxCu, c:"#fb7185", lw:2.0, name:"Ток Верхн (А)"}
+    ] : [
+      {arr:d.rp||[], mx:maxRpm, c:"#a78bfa", lw:2.4, name:"Обороты (RPM)"},
+      {arr:d.cu, mx:maxCu, c:"#f87171", lw:2.2, name:"Ток Холла (А)"}
+    ]},
+    {y0:334, hh:120, title:"3. ЭФФЕКТИВНОСТЬ ВИНТА (КПД, г/Вт)", lMax:maxEf, lCol:"#34d399", rMax:null, rCol:null, lines:[
+      {arr:d.ef, mx:maxEf, c:"#34d399", lw:2.4, name:"КПД (г/Вт)"}
+    ]}
+  ];
+
+  // Вертикальная сетка времени по всей высоте
+  ctx.font="11px sans-serif";
+  let tSteps=10;
+  for(let k=0;k<=tSteps;k++){
+    let tv=tMin+(tMax-tMin)*(k/tSteps), vx=getX(tv);
+    ctx.strokeStyle="#161f30";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(vx,18);ctx.lineTo(vx,454);ctx.stroke();
+    ctx.fillStyle="#64748b";ctx.textAlign="center";ctx.fillText(tv.toFixed(2)+"с",vx,h-5);
+  }
+  ctx.textAlign="left";
+
+  for(let p of panels){
+    ctx.strokeStyle="#1e293b";ctx.lineWidth=1;
+    for(let i=0;i<=3;i++){
+      let y=p.y0+(p.hh/3)*i;
+      ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(w-pr,y);ctx.stroke();
+      ctx.fillStyle=p.lCol;ctx.fillText(String(Math.round(p.lMax-i*(p.lMax/3))),6,y+4);
+      if(p.rMax){ctx.fillStyle=p.rCol;ctx.fillText(String(Math.round(p.rMax-i*(p.rMax/3))),w-pr+8,y+4);}
+    }
+    ctx.fillStyle="#94a3b8";ctx.font="bold 11px sans-serif";ctx.fillText(p.title,pl,p.y0-5);
+    let lx=pl+230;ctx.font="11px sans-serif";
+    for(let ln of p.lines){ctx.fillStyle=ln.c;ctx.fillRect(lx,p.y0-12,12,3);ctx.fillStyle="#cbd5e1";ctx.fillText(ln.name,lx+16,p.y0-7);lx+=115;}
+    if(n>=2){
+      ctx.save();ctx.beginPath();ctx.rect(pl,p.y0-2,pw,p.hh+4);ctx.clip();
+      for(let ln of p.lines){
+        if(!ln.arr||ln.arr.length<2)continue;
+        ctx.strokeStyle=ln.c;ctx.lineWidth=ln.lw;ctx.lineJoin="round";ctx.beginPath();
+        for(let i=0;i<n;i++){
+          let v=Math.max(0,ln.arr.at(i)), x=getX(d.t.at(i)), y=p.y0+p.hh-Math.min(1,v/ln.mx)*p.hh;
+          i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+        }
+        ctx.stroke();
+        // Если точек <= 250 — показываем реальные узлы замера по разрешению лога
+        let visN=d.t.filter(v=>v>=tMin&&v<=tMax).length; if(visN<=140){
+          ctx.fillStyle=ln.c;
+          for(let i=0;i<n;i++){
+            let v=Math.max(0,ln.arr.at(i)), x=getX(d.t.at(i)), y=p.y0+p.hh-Math.min(1,v/ln.mx)*p.hh;
+            ctx.beginPath();ctx.arc(x,y,2.2,0,Math.PI*2);ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  if(hoverIdx>=0&&hoverIdx<n){
+    let hx=getX(d.t.at(hoverIdx));
+    ctx.strokeStyle="rgba(226,232,240,0.6)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(hx,18);ctx.lineTo(hx,454);ctx.stroke();
+    for(let p of panels){
+      for(let ln of p.lines){
+        if(!ln.arr||ln.arr.length<=hoverIdx)continue;
+        let py=p.y0+p.hh-Math.min(1,Math.max(0,ln.arr.at(hoverIdx))/ln.mx)*p.hh;
+        ctx.fillStyle=ln.c;ctx.beginPath();ctx.arc(hx,py,4.5,0,Math.PI*2);ctx.fill();
+      }
+    }
+    let isD=(d.rt&&d.rt.length>hoverIdx&&d.rt.at(hoverIdx)>0);
+    let bw=isD?215:178,bh=136,bx=(hx+bw+16>w-pr)?(hx-bw-12):(hx+12),by=22;
+    ctx.fillStyle="rgba(15,23,42,0.96)";ctx.strokeStyle="#475569";ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(bx,by,bw,bh,8);ctx.fill();ctx.stroke();
+    ctx.font="bold 12px sans-serif";ctx.fillStyle="#f8fafc";ctx.fillText("Время: "+d.t.at(hoverIdx)+" с (#"+(hoverIdx+1)+")",bx+10,by+20);
+    ctx.font="12px sans-serif";ctx.fillStyle="#94a3b8";ctx.fillText("Уставка: "+d.tg.at(hoverIdx),bx+10,by+38);
+    ctx.fillStyle="#38bdf8";ctx.fillText("Тяга: "+d.th.at(hoverIdx)+" Н",bx+10,by+56);
+    ctx.fillStyle="#fb923c";ctx.fillText(isD?("Газ Н/В: "+d.gl.at(hoverIdx)+"% / "+d.gt.at(hoverIdx)+"%"):("Газ: "+(d.ga?d.ga.at(hoverIdx):0)+" %"),bx+10,by+74);
+    ctx.fillStyle="#f87171";ctx.fillText(isD?("Ток Н/В: "+d.cl.at(hoverIdx)+" / "+d.ct.at(hoverIdx)+" А"):("Ток: "+d.cu.at(hoverIdx)+" А"),bx+10,by+92);
+    ctx.fillStyle="#a78bfa";ctx.fillText(isD?("RPM Н/В: "+d.rl.at(hoverIdx)+" / "+d.rt.at(hoverIdx)):("Обороты: "+(d.rp?d.rp.at(hoverIdx):0)+" RPM"),bx+10,by+110);
+    ctx.fillStyle="#34d399";ctx.fillText("КПД: "+d.ef.at(hoverIdx)+" г/Вт",bx+10,by+128);
+  }
+}
+window.onresize=draw;draw();
+
+function applyFull(res,title){
+  rawD=res.series;zStart=0;zEnd=1;buildSeries();setTbl(res.steps, res.raw);draw();
+  if(rawD.t.length>0){let li=rawD.t.length-1;document.getElementById("k1").innerText=(rawD.tg.at(li)||0)+" / "+(rawD.th.at(li)||0)+" Н";document.getElementById("k6").innerText=(rawD.ga.at(li)||0)+" %";document.getElementById("k2").innerText=(rawD.cu.at(li)||0)+" А";document.getElementById("k3").innerText=(rawD.rp.at(li)||0)+" RPM";document.getElementById("k4").innerText=(rawD.ef.at(li)||0)+" г/Вт";document.getElementById("k5").innerText=(res.kpi?res.kpi.tm:0)+" °C";}
+  if(res.insights){let ins=res.insights;document.getElementById("ins_best").innerText=ins.best.ef>0?`${ins.best.ef} г/Вт @ ${ins.best.ga}% (${ins.best.th} Н)`:"Нет данных";document.getElementById("ins_w").innerText=ins.max_w+" Вт";document.getElementById("ins_v").innerText="Δ "+ins.v_sag+" В";document.getElementById("ins_t").innerText=ins.dur+" с ("+ins.pts+" точек)";}
+  document.getElementById("st").innerText=title;
+}
+function go(){
+  rawD={t:[],tg:[],th:[],cu:[],ef:[],ga:[],rp:[],vl:[],gl:[],gt:[],rl:[],rt:[],cl:[],ct:[]};d=rawD;zStart=0;zEnd=1;setTbl([],[]);draw();
+  let ws=new WebSocket("ws://"+location.host+"/ws");
+  ws.onopen=()=>ws.send(JSON.stringify({mtype:document.getElementById("mtype").value,cat:document.getElementById("cat").value,src:document.getElementById("src").value,mode:document.getElementById("m").value,ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,esc2_idx:document.getElementById("esc2_idx").value,k_low:document.getElementById("k_low_in").value,motor:document.getElementById("motor_sel").value,steps:document.getElementById("steps_in").value,hold:document.getElementById("hold_in").value,max_c:document.getElementById("maxc_in").value,rev:(window.isRev?1:0),max_g:((appCfg&&appCfg.presets.find(x=>x.id===document.getElementById("m").value))?.max_g||-1),tune:(appCfg?appCfg.tuning[document.getElementById("mtype").value]:{})}));
+  ws.onmessage=e=>{
+    let m=JSON.parse(e.data);if(m.log){document.getElementById("st").innerText=m.log;return;}
+    if(m.done){let ttl=m.alarm?m.alarm:(m.stop?"АВАРИЙНЫЙ СТОП!":(m.name?"Загружен лог с WB8: "+m.name:"Тест завершён."));if(m.full)applyFull(m.full,ttl);else document.getElementById("st").innerText=ttl;return;}
+    document.getElementById("st").innerText=m.s+" | "+m.t+" с | ESC: "+m.tm+"°C";document.getElementById("k1").innerText=(m.tg>=9000?"100% ГАЗ":(m.tg||0).toFixed(1))+" / "+(m.th||0).toFixed(1)+" Н";let _kl=parseFloat(document.getElementById("k_low_in").value)||1.0;document.getElementById("k6").innerText=(parseInt(document.getElementById("esc2_idx").value)>=0)?`${Math.min(100,(m.ga||0)*_kl).toFixed(1)}% / ${(m.ga||0).toFixed(1)}%`:((m.ga||0)+" %");let cx=parseInt(document.getElementById("esc2_idx").value)>=0;document.getElementById("k2").innerText=cx?`${m.cu} А (${m.cu1}/${m.cu2})`:(m.cu+" А");document.getElementById("k3").innerText=cx?`${m.rp1} / ${m.rp2}`:(m.rp+" RPM");document.getElementById("k4").innerText=m.ef+" г/Вт";document.getElementById("k5").innerText=cx?`${m.tm1}° / ${m.tm2}°`:((m.tm||0)+" °C");
+    let _kv=parseFloat(document.getElementById("k_low_in").value)||0.0;let _g1Num=(typeof calcLowPct==="function"?calcLowPct(m.ga||0,_kv):(m.ga||0));let _g1=_g1Num.toFixed(1);if(!rawD.gl){rawD.gl=[];rawD.gt=[];rawD.rl=[];rawD.rt=[];rawD.cl=[];rawD.ct=[];}rawD.t.push(m.t);rawD.tg.push(m.tg);rawD.th.push(m.th);rawD.cu.push(m.cu);rawD.ef.push(m.ef);rawD.ga.push(m.ga||0);rawD.rp.push(m.rp||0);rawD.vl.push(m.vl||0);rawD.gl.push(+_g1);rawD.gt.push(m.ga||0);rawD.rl.push(m.rp1??m.rp??0);rawD.rt.push(m.rp2??0);rawD.cl.push(m.cu1??m.cu??0);rawD.ct.push(m.cu2??0);d=rawD;lastRaw.push({t:m.t,ph:"LIVE",tg:m.tg,ga:m.ga||0,th:m.th,rp:m.rp||0,cu:m.cu,vl:m.vl||0,tm:m.tm||0,ef:m.ef,kl:_kv.toFixed(1),gl:_g1,gt:(m.ga||0).toFixed(1),rl:m.rp1??"",rt:m.rp2??"",cl:m.cu1??"",ct:m.cu2??""});if(tblMode==="raw")renderTbl();draw();
+  };
+}
+async function upCsv(inp){if(!inp.files.length)return;let fd=new FormData();fd.append("file",inp.files.item(0));let res=await(await fetch("/csv",{method:"POST",body:fd})).json();applyFull(res,"Анализ лога: "+inp.files.item(0).name);}
+</script><div id="man_view" style="display:none;padding:12px 16px">
+  <div style="display:flex;justify-content:space-between;align-items:center;background:#111827;border:1px solid #1e293b;border-radius:12px;padding:12px 16px;margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button id="man_conn_btn" style="background:#16a34a;border:none;font-weight:700;padding:8px 16px" onclick="toggleManConn()">⚡ Подключить и заармировать стенд</button>
+      
+      <span id="man_st" style="font-size:13px;color:#94a3b8">Стенд не заармирован</span>
+    </div>
+    <div style="font-size:12px;color:#38bdf8">Активный профиль ПИД: <strong id="man_prof_txt">Взлётный (KV120 + V120)</strong></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+    <div id="card_man_thr" style="background:#111827;border:2px solid #1e293b;border-radius:12px;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><strong style="font-size:16px;color:#fb923c">1. Ручное управление ГАЗОМ (%)</strong><label style="display:flex;align-items:center;gap:8px;cursor:pointer;background:#0f172a;padding:6px 12px;border-radius:8px;border:1px solid #334155"><input type="checkbox" id="sw_thr" onchange="onSwitchChannel('throttle')" style="width:18px;height:18px;accent-color:#fb923c"><span id="lbl_sw_thr" style="font-weight:700;color:#94a3b8">ВЫКЛ</span></label></div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><input type="range" id="rng_thr" min="0" max="100" step="0.5" value="0" oninput="onSliderMove('throttle', this.value)" style="flex:1;accent-color:#fb923c;height:8px"><input type="number" id="num_thr" min="0" max="100" step="0.5" value="0" onchange="onSliderMove('throttle', this.value)" style="width:78px;font-size:16px;font-weight:700;text-align:center;color:#fb923c"><span style="font-weight:700;color:#fb923c">%</span></div>
+      <div class="grp"><button onclick="setQuickVal('throttle',0)">0%</button><button onclick="setQuickVal('throttle',15)">15% (ХХ)</button><button onclick="setQuickVal('throttle',25)">25%</button><button onclick="setQuickVal('throttle',40)">40%</button><button onclick="setQuickVal('throttle',60)">60%</button><button onclick="setQuickVal('throttle',80)">80%</button></div>
+    </div>
+    <div id="card_man_pid" style="background:#111827;border:2px solid #1e293b;border-radius:12px;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px"><strong style="font-size:16px;color:#38bdf8">2. Ручное управление ТЯГОЙ (ПИД, Н)</strong><label style="font-size:12px;color:#94a3b8">Макс. газ (%): <input id="man_pid_cap" type="number" min="15" max="95" step="1" value="35" onchange="sendManCmd()" style="width:54px;text-align:center;color:#fbbf24;font-weight:700"></label></div><label style="display:flex;align-items:center;gap:8px;cursor:pointer;background:#0f172a;padding:6px 12px;border-radius:8px;border:1px solid #334155"><input type="checkbox" id="sw_pid" onchange="onSwitchChannel('thrust')" style="width:18px;height:18px;accent-color:#38bdf8"><span id="lbl_sw_pid" style="font-weight:700;color:#94a3b8">ВЫКЛ</span></label></div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><input type="range" id="rng_pid" min="0" max="120" step="0.5" value="0" oninput="onSliderMove('thrust', this.value)" style="flex:1;accent-color:#38bdf8;height:8px"><input type="number" id="num_pid" min="0" max="120" step="0.5" value="0" onchange="onSliderMove('thrust', this.value)" style="width:78px;font-size:16px;font-weight:700;text-align:center;color:#38bdf8"><span style="font-weight:700;color:#38bdf8">Н</span></div>
+      <div class="grp"><button onclick="setQuickVal('thrust',0)">0 Н</button><button onclick="setQuickVal('thrust',15)">15 Н</button><button onclick="setQuickVal('thrust',25)">25 Н</button><button onclick="setQuickVal('thrust',40)">40 Н</button><button onclick="setQuickVal('thrust',60)">60 Н</button><button onclick="setQuickVal('thrust',80)">80 Н</button></div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-bottom:14px">
+    <div class="k"><div class="kl">ТЯГА (ФАКТ)</div><div id="mk_th" class="kv" style="color:#38bdf8">0.0 Н</div></div>
+    <div class="k"><div class="kl">ГАЗ (ФАКТ)</div><div id="mk_ga" class="kv" style="color:#fb923c">0.0 %</div></div>
+    <div class="k"><div class="kl">ОБОРОТЫ</div><div id="mk_rp" class="kv" style="color:#a78bfa">0 RPM</div></div>
+    <div class="k"><div class="kl">ТОК АКБ</div><div id="mk_cu" class="kv" style="color:#f87171">0.00 А</div></div>
+    <div class="k"><div class="kl">НАПРЯЖЕНИЕ</div><div id="mk_vl" class="kv" style="color:#60a5fa">0.0 В</div></div>
+    <div class="k"><div class="kl">ТЕМП ESC</div><div id="mk_tm" class="kv" style="color:#fbbf24">0.0 °C</div></div>
+    <div class="k"><div class="kl">КПД ВИНТА</div><div id="mk_ef" class="kv" style="color:#34d399">0.0 г/Вт</div></div>
+  </div>
+  <div style="background:#111827;border:1px solid #1e293b;border-radius:12px;padding:12px"><div style="font-size:12px;color:#94a3b8;margin-bottom:6px">Живой график: <span style="color:#38bdf8">Тяга (Н)</span> / <span style="color:#fb923c">Газ (%)</span> / <span style="color:#a78bfa">RPM</span></div><div style="display:flex;align-items:center;gap:10px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:8px 12px;margin-bottom:8px;flex-wrap:wrap">
+  <span style="color:#fbbf24;font-weight:700;font-size:13px">⚖️ Тюнинг соосности на лету (Коэф. нижнего K):</span>
+  <button type="button" onclick="stepKLow(-0.5)" style="background:#334155;border:1px solid #475569;padding:4px 10px;font-weight:700">-0.5%</button>
+  <span id="man_kl_val" style="color:#fbbf24;font-size:16px;font-weight:800;min-width:44px;text-align:center">1.00</span>
+  <button type="button" onclick="stepKLow(0.5)" style="background:#334155;border:1px solid #475569;padding:4px 10px;font-weight:700">+0.5%</button>
+  <button type="button" onclick="document.getElementById('k_low_in').value='0.0';saveCoax()" style="background:#1e293b;border:1px solid #334155;padding:4px 8px;font-size:12px">Сброс 0.0</button>
+  <span style="margin-left:auto;font-size:11px;color:#94a3b8">Легенда графика: <b style="color:#38bdf8">━ Тяга</b> | <b style="color:#22c55e">━ КПД (г/Вт)</b> | <b style="color:#fb923c">━ Газ%</b> | <b style="color:#a78bfa">━ RPM1 / ┄ RPM2</b> | <b style="color:#facc15">━ I1 / ┄ I2</b></span>
+</div>
+<canvas id="man_cv" height="170" style="width:100%;display:block"></canvas></div>
+</div>
+<div id="set_modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.85);z-index:50;overflow-y:auto;padding:24px"><div style="max-width:1100px;width:96%;margin:0 auto;box-sizing:border-box;background:#111827;border:1px solid #334155;border-radius:14px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><strong style="font-size:18px;color:#f8fafc">⚙ Редактор пресетов, моторов и параметров ПИД</strong><div class="grp"><button style="background:#16a34a;border:none" onclick="saveSettings()">💾 Сохранить всё</button><button style="background:#334155;border:none" onclick="closeSettings()">✕ Закрыть</button></div></div><div style="margin-bottom:16px;background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><strong style="color:#38bdf8">1. Пресеты тестирования</strong><button style="background:#2563eb;border:none;padding:4px 10px;font-size:12px" onclick="addPreset()">+ Новый пресет</button></div><div style="display:grid;grid-template-columns:2.4fr 115px 115px 2.2fr 68px 75px 34px;gap:6px;font-size:11px;color:#94a3b8;margin-bottom:4px"><span>Название пресета</span><span>Класс мотора</span><span>Режим</span><span>Ступени (Н или %)</span><span>Время (с)</span><span>Ток (А)</span><span></span></div><div id="ed_presets" style="display:flex;flex-direction:column;gap:6px"></div></div><div style="margin-bottom:16px;background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><strong style="color:#a78bfa">2. Моторы и связки ESC</strong><button style="background:#2563eb;border:none;padding:4px 10px;font-size:12px" onclick="addMotor()">+ Добавить мотор</button></div><div style="display:grid;grid-template-columns:2.5fr 1.8fr 130px 80px 34px;gap:6px;font-size:11px;color:#94a3b8;margin-bottom:4px"><span>Название в списке</span><span>Тег для имени файла</span><span>Класс мотора</span><span>ESC ID</span><span></span></div><div id="ed_motors" style="display:flex;flex-direction:column;gap:6px"></div></div><div style="background:#0f172a;padding:12px;border-radius:10px;border:1px solid #1e293b"><strong style="color:#34d399;display:block;margin-bottom:8px">3. Тонкие параметры ПИД и защит (профиль: <span id="tune_prof_lbl"></span>)</strong><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:12px"><label>KP вверх:<br><input id="t_kp_up" type="number" step="0.01" style="width:90%"></label><label>KP вниз:<br><input id="t_kp_dn" type="number" step="0.01" style="width:90%"></label><label>KI вверх:<br><input id="t_ki_up" type="number" step="0.01" style="width:90%"></label><label>KI вниз:<br><input id="t_ki_dn" type="number" step="0.01" style="width:90%"></label><label>Мин. газ старта (%):<br><input id="t_gas_min" type="number" step="0.5" style="width:90%"></label><label>Макс. рампа (%/с):<br><input id="t_slew" type="number" step="1" style="width:90%"></label><label>Отсечка темп ESC (°C):<br><input id="t_max_temp" type="number" step="1" style="width:90%"></label><label>Мин. вольтаж АКБ (В):<br><input id="t_min_volt" type="number" step="0.5" style="width:90%"></label></div></div></div></div>
+<script>
+let appCfg = {motors:[{id:"8017_KV120_V120",name:"Взлётный: KV120 + V120",mtype:"lift",esc:5},{id:"TMotor_KV170_M260",name:"Маршевый: T-Motor KV170 + M260",mtype:"cruise",esc:8}],presets:[{id:"p_prop_dbg_10n",name:"Отладка с винтом: 10 Н (макс 35%, 30с)",mtype:"lift",cat:"pid_debug",steps:"10",hold:30,max_c:35,max_g:35},{id:"p_lift_max100",name:"Боевой KV120 + V120: Лесенка + 100% ГАЗ + Обратно",mtype:"lift",cat:"prop",steps:"15, 30, 50, 70, 90, 100, MAX, 90, 70, 50, 30, 15",hold:5,max_c:115,max_g:100},{id:"p_cruise_max100",name:"Маршевый KV170: Лесенка + 100% ГАЗ + Обратно",mtype:"cruise",cat:"prop",steps:"20, 40, 60, 80, MAX, 60, 40, 20",hold:5,max_c:85,max_g:100},{id:"p_lift_combat_kv120",name:"Боевой KV120 + V120: 15→100 Н (макс 85% газа)",mtype:"lift",cat:"prop",steps:"15, 30, 50, 70, 90, 100, 80, 60, 40, 20",hold:6,max_c:100,max_g:85},{id:"p1",name:"Взлётный: С винтом (20→100 Н)",mtype:"lift",cat:"prop",steps:"20, 40, 60, 80, 100, 80, 60, 40, 20",hold:7,max_c:100},{id:"p2",name:"Взлётный: Без винта (15→40%)",mtype:"lift",cat:"noprop",steps:"15, 20, 25, 30, 35, 40, 35, 30, 25, 20, 15",hold:5,max_c:15},{id:"p3",name:"Маршевый: С винтом (20→80 Н)",mtype:"cruise",cat:"prop",steps:"20, 40, 60, 80, 60, 40, 20",hold:7,max_c:80},{id:"p4",name:"Маршевый: Без винта (5→30%)",mtype:"cruise",cat:"noprop",steps:"5, 10, 15, 20, 25, 30, 25, 20, 15, 10, 5",hold:5,max_c:15}],tuning:{lift:{kp_up:0.48,kp_dn:0.52,ki_up:0.50,ki_dn:0.46,gas_min:14,slew:18,max_temp:85,min_volt:42},cruise:{kp_up:0.40,kp_dn:0.45,ki_up:0.34,ki_dn:0.38,gas_min:5,slew:55,max_temp:85,min_volt:42}}};
+function refreshMainSelectors(){let mt=document.getElementById("mtype").value, catEl=document.getElementById("cat");
+  let hasDbg=[...catEl.options].some(o=>o.value==="pid_debug");
+  if(mt==="lift"&&!hasDbg){let o=document.createElement("option");o.value="pid_debug";o.text="Отладка ПИД (взлётный)";catEl.add(o);}
+  else if(mt!=="lift"&&hasDbg){if(catEl.value==="pid_debug")catEl.value="prop";[...catEl.options].filter(o=>o.value==="pid_debug").forEach(o=>o.remove());}
+  let c=catEl.value,ms=document.getElementById("motor_sel"),mSel=document.getElementById("m");let mList=appCfg.motors.filter(x=>x.mtype===mt);ms.innerHTML=mList.map(x=>`<option value="${x.id}">${x.name}</option>`).join("");if(mList.length){let ei=document.getElementById("esc_idx");if([...ei.options].some(o=>o.value===String(mList.at(0).esc)))ei.value=String(mList.at(0).esc);}let pList=appCfg.presets.filter(x=>x.mtype===mt&&x.cat===c);mSel.innerHTML=pList.map(p=>`<option value="${p.id}">${p.name}</option>`).join("")+`<option value="custom">Своя программа теста</option>`;if(pList.length)applyPresetById(pList.at(0).id);}
+function applyPresetById(pid){let p=appCfg.presets.find(x=>x.id===pid);if(!p)return;document.getElementById("steps_in").value=p.steps;document.getElementById("hold_in").value=p.hold;document.getElementById("maxc_in").value=p.max_c;let sl=document.getElementById("steps_lbl"); sl.innerText=p.cat==="pid_debug"?"ОТЛАДКА ПИД (ЦЕЛЬ Н):":(p.cat==="noprop"?"ГАЗ БЕЗ ВИНТА (%):":"ТЯГА С ВИНТОМ (Н):"); sl.style.color=p.cat==="pid_debug"?"#a78bfa":(p.cat==="noprop"?"#34d399":"#f59e0b");}
+function openSettings(){let mt=document.getElementById("mtype").value;document.getElementById("tune_prof_lbl").innerText=mt==="lift"?"ВЗЛЁТНЫЙ":"МАРШЕВЫЙ";let tn=mt==="lift"?appCfg.tuning.lift:appCfg.tuning.cruise;document.getElementById("t_kp_up").value=tn.kp_up;document.getElementById("t_kp_dn").value=tn.kp_dn;document.getElementById("t_ki_up").value=tn.ki_up;document.getElementById("t_ki_dn").value=tn.ki_dn;document.getElementById("t_gas_min").value=tn.gas_min;document.getElementById("t_slew").value=tn.slew;document.getElementById("t_max_temp").value=tn.max_temp;document.getElementById("t_min_volt").value=tn.min_volt;renderEditors();document.getElementById("set_modal").style.display="block";}
+function closeSettings(){document.getElementById("set_modal").style.display="none";}
+function renderEditors(){document.getElementById("ed_presets").innerHTML=appCfg.presets.map((p,i)=>`<div style="display:grid;grid-template-columns:2.4fr 115px 115px 2.2fr 68px 75px 34px;gap:6px"><input value="${p.name}"><select><option value="lift" ${p.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${p.mtype==="cruise"?"selected":""}>Маршевый</option></select><select><option value="prop" ${p.cat==="prop"?"selected":""}>С винтом</option><option value="noprop" ${p.cat==="noprop"?"selected":""}>Без винта</option><option value="pid_debug" ${p.cat==="pid_debug"?"selected":""}>Отладка ПИД</option></select><input value="${p.steps}"><input type="number" value="${p.hold}"><input type="number" value="${p.max_c}"><button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.presets.splice(${i},1);renderEditors()">✕</button></div>`).join("");document.getElementById("ed_motors").innerHTML=appCfg.motors.map((m,i)=>`<div style="display:grid;grid-template-columns:2.5fr 1.8fr 130px 80px 34px;gap:6px"><input value="${m.name}"><input value="${m.id}"><select><option value="lift" ${m.mtype==="lift"?"selected":""}>Взлётный</option><option value="cruise" ${m.mtype==="cruise"?"selected":""}>Маршевый</option></select><input type="number" value="${m.esc}"><button style="background:#dc2626;border:none;padding:6px 9px" onclick="appCfg.motors.splice(${i},1);renderEditors()">✕</button></div>`).join("");}
+function addPreset(){appCfg.presets.push({id:"p"+Date.now(),name:"Новый пресет",mtype:document.getElementById("mtype").value,cat:document.getElementById("cat").value,steps:"20, 40, 20",hold:5,max_c:50});renderEditors();}
+function addMotor(){appCfg.motors.push({id:"Motor_"+Date.now(),name:"Новый мотор",mtype:document.getElementById("mtype").value,esc:5});renderEditors();}
+async function saveSettings(){document.querySelectorAll("#ed_presets > div").forEach((r,i)=>{let e=r.querySelectorAll("input, select"),p=appCfg.presets.at(i);if(e.length>=6&&p){p.name=e.item(0).value;p.mtype=e.item(1).value;p.cat=e.item(2).value;p.steps=e.item(3).value;p.hold=+e.item(4).value;p.max_c=+e.item(5).value;}});document.querySelectorAll("#ed_motors > div").forEach((r,i)=>{let e=r.querySelectorAll("input, select"),m=appCfg.motors.at(i);if(e.length>=4&&m){m.name=e.item(0).value;m.id=e.item(1).value;m.mtype=e.item(2).value;m.esc=+e.item(3).value;}});let mt=document.getElementById("mtype").value,nt={kp_up:+document.getElementById("t_kp_up").value,kp_dn:+document.getElementById("t_kp_dn").value,ki_up:+document.getElementById("t_ki_up").value,ki_dn:+document.getElementById("t_ki_dn").value,gas_min:+document.getElementById("t_gas_min").value,slew:+document.getElementById("t_slew").value,max_temp:+document.getElementById("t_max_temp").value,min_volt:+document.getElementById("t_min_volt").value};if(mt==="lift")appCfg.tuning.lift=nt;else appCfg.tuning.cruise=nt;await fetch("/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(appCfg)});refreshMainSelectors();closeSettings();document.getElementById("st").innerText="Настройки и пресеты сохранены!";}
+window.applyMType=refreshMainSelectors;window.applyCat=refreshMainSelectors;window.applyPreset=()=>applyPresetById(document.getElementById("m").value);
+fetch("/config").then(r=>r.json()).then(d=>{if(d&&d.presets)appCfg=d;refreshMainSelectors();}).catch(()=>refreshMainSelectors());
+let manWs = null, manArmed = false, manPts = [];
+function switchView(v){
+  [...document.body.children].forEach((el, idx) => {if(idx===0||el.id==="man_view"||el.id==="set_modal"||el.tagName==="SCRIPT")return; el.style.display=(v==="auto")?"":"none";});
+  document.getElementById("man_view").style.display=(v==="man")?"block":"none";
+  document.getElementById("tab_auto").style.background=(v==="auto")?"#2563eb":"transparent";
+  document.getElementById("tab_man").style.background=(v==="man")?"#2563eb":"transparent";
+  let mt=document.getElementById("mtype").value;
+  document.getElementById("man_prof_txt").innerText=mt==="lift"?"Взлётный (KV120 + V120)":"Маршевый (T-Motor KV170 + M260)";
+}
+function toggleManConn(){
+  if(manArmed){if(manWs)manWs.send(JSON.stringify({act:"disconnect"}));manArmed=false;document.getElementById("man_conn_btn").innerText="⚡ Подключить и заармировать стенд";document.getElementById("man_conn_btn").style.background="#16a34a";document.getElementById("sw_thr").checked=false;document.getElementById("sw_pid").checked=false;updateSwitchStyles();return;}
+  manWs=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws_manual"); manPts=[];
+  manWs.onopen=()=>{manArmed=true;document.getElementById("man_conn_btn").innerText="🔌 Отключить и снять армирование";document.getElementById("man_conn_btn").style.background="#475569";let mt=document.getElementById("mtype").value;manWs.send(JSON.stringify({act:"connect",ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,esc2_idx:document.getElementById("esc2_idx").value,k_low:document.getElementById("k_low_in").value,mtype:mt,max_c:document.getElementById("maxc_in").value,rev:(window.isRev?1:0),max_g:((appCfg&&appCfg.presets.find(x=>x.id===document.getElementById("m").value))?.max_g||-1),tune:(appCfg?appCfg.tuning[mt]:{})}));};
+  manWs.onmessage=e=>{let m=JSON.parse(e.data);if(m.log){document.getElementById("man_st").innerText=m.log;return;}document.getElementById("mk_th").innerText=m.th.toFixed(1)+" Н";let cx=parseInt(document.getElementById("esc2_idx").value)>=0;
+let kl=parseFloat(document.getElementById("k_low_in").value);if(isNaN(kl))kl=0.0;
+let g1=Math.min(100,m.ga*kl).toFixed(1), g2=m.ga.toFixed(1);
+let p1=Math.round((m.vl||0)*(m.cu1||0)), p2=Math.round((m.vl||0)*(m.cu2||0));
+document.getElementById("mk_ga").innerText=cx?`${g1}% / ${g2}%`:(m.ga.toFixed(1)+" %");
+document.getElementById("mk_rp").innerText=cx?`${m.rp1} / ${m.rp2}`:(m.rp+" RPM");
+document.getElementById("mk_cu").innerText=cx?`${m.cu.toFixed(2)} А (${m.cu1}/${m.cu2})`:(m.cu.toFixed(2)+" А");
+document.getElementById("mk_vl").innerText=cx?`${m.vl.toFixed(1)} В (${p1}/${p2} Вт)`:(m.vl.toFixed(1)+" В");
+document.getElementById("mk_tm").innerText=cx?`${m.tm1}° / ${m.tm2}°`:(m.tm.toFixed(1)+" °C");document.getElementById("mk_ef").innerText=m.ef.toFixed(1)+" г/Вт";manPts.push(m);if(manPts.length>300)manPts.shift();drawManChart();};
+}
+function updateSwitchStyles(){
+  let tOn=document.getElementById("sw_thr").checked, pOn=document.getElementById("sw_pid").checked;
+  document.getElementById("lbl_sw_thr").innerText=tOn?"ВКЛ":"ВЫКЛ"; document.getElementById("lbl_sw_thr").style.color=tOn?"#fb923c":"#94a3b8"; document.getElementById("card_man_thr").style.borderColor=tOn?"#fb923c":"#1e293b";
+  document.getElementById("lbl_sw_pid").innerText=pOn?"ВКЛ":"ВЫКЛ"; document.getElementById("lbl_sw_pid").style.color=pOn?"#38bdf8":"#94a3b8"; document.getElementById("card_man_pid").style.borderColor=pOn?"#38bdf8":"#1e293b";
+}
+function onSwitchChannel(k){if(k==="throttle"&&document.getElementById("sw_thr").checked)document.getElementById("sw_pid").checked=false;if(k==="thrust"&&document.getElementById("sw_pid").checked)document.getElementById("sw_thr").checked=false;updateSwitchStyles();sendManCmd();}
+function onSliderMove(k,v){if(k==="throttle"){document.getElementById("rng_thr").value=v;document.getElementById("num_thr").value=v;}else{document.getElementById("rng_pid").value=v;document.getElementById("num_pid").value=v;}sendManCmd();}
+function setQuickVal(k,v){onSliderMove(k,v);if(v>0){document.getElementById("sw_thr").checked=(k==="throttle");document.getElementById("sw_pid").checked=(k==="thrust");updateSwitchStyles();sendManCmd();}}
+function sendManCmd(){if(!manWs||manWs.readyState!==1)return;if(document.getElementById("sw_thr").checked)manWs.send(JSON.stringify({act:"cmd",kind:"throttle",val:+document.getElementById("num_thr").value}));else if(document.getElementById("sw_pid").checked)manWs.send(JSON.stringify({act:"cmd",kind:"thrust",val:+document.getElementById("num_pid").value,cap:+document.getElementById("man_pid_cap").value}));else manWs.send(JSON.stringify({act:"cmd",kind:"off",val:0}));}
+function globalStop(){
+  try { emergencyManStop(); if(manArmed) toggleManConn(); } catch(e){}
+  try { stp(); } catch(e){}
+  fetch("/stop", {method:"POST"}).catch(()=>{});
+}
+function emergencyManStop(){document.getElementById("sw_thr").checked=false;document.getElementById("sw_pid").checked=false;onSliderMove("throttle",0);onSliderMove("thrust",0);updateSwitchStyles();sendManCmd();}
+function drawManChart(){
+  let cv=document.getElementById("man_cv"),ctx=cv.getContext("2d");
+  cv.width=cv.clientWidth||900;let w=cv.width,h=cv.height;
+  ctx.clearRect(0,0,w,h);ctx.strokeStyle="#1e293b";
+  for(let g=1;g<4;g++){let y=h*g/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  if(manPts.length<2)return;
+  let maxTh = Math.max(100, ...manPts.map(p=>p.th||0));
+  let maxCu = Math.max(20, ...manPts.map(p=>Math.max(p.cu1||0, p.cu2||0, p.cu||0)));
+  const plot=(fn,c,dash=[])=>{
+    ctx.save();ctx.strokeStyle=c;ctx.lineWidth=2;ctx.setLineDash(dash);ctx.beginPath();
+    manPts.forEach((p,i)=>{let x=(i/(manPts.length-1))*w,y=h-Math.min(1,Math.max(0,fn(p)))*(h-14)-7;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+    ctx.stroke();ctx.restore();
+  };
+  plot(p=>(p.th||0)/maxTh,"#38bdf8");
+  plot(p=>(p.ef||0)/20.0,"#22c55e");
+  plot(p=>(p.ga||0)/100.0,"#fb923c");
+  plot(p=>(p.rp1||p.rp||0)/5000.0,"#a78bfa");
+  plot(p=>(p.rp2||0)/5000.0,"#a78bfa",[5,4]);
+  plot(p=>(p.cu1||p.cu||0)/maxCu,"#facc15");
+  plot(p=>(p.cu2||0)/maxCu,"#facc15",[5,4]);
+}
+
+window.isRev = false;
+function toggleRev(){
+  if(typeof manArmed !== "undefined" && manArmed){ alert("Сначала отключи ручной пульт и останови мотор!"); return; }
+  window.isRev = !window.isRev;
+  let b = document.getElementById("rev_btn");
+  b.innerText = window.isRev ? "🔄 РЕВЕРС" : "🔄 ПРЯМОЕ";
+  b.style.background = window.isRev ? "#b45309" : "#334155";
+  b.style.borderColor = window.isRev ? "#f59e0b" : "#475569";
+}
+
+function saveCoax(){
+  let kl = document.getElementById("k_low_in").value;
+  localStorage.setItem("wb_e2", document.getElementById("esc2_idx").value);
+  localStorage.setItem("wb_kl", kl);
+  if(document.getElementById("man_kl_val")) document.getElementById("man_kl_val").innerText = parseFloat(kl).toFixed(2);
+  if(typeof manArmed !== "undefined" && manArmed && manWs) manWs.send(JSON.stringify({act:"klow", k_low:kl}));
+}
+function stepKLow(d){let inp=document.getElementById("k_low_in");let nv=Math.max(-25.0,Math.min(25.0,(parseFloat(inp.value)||0.0)+d));inp.value=nv.toFixed(1);saveCoax();}window.addEventListener("DOMContentLoaded",()=>{if(localStorage.getItem("wb_e2"))document.getElementById("esc2_idx").value=localStorage.getItem("wb_e2");if(localStorage.getItem("wb_kl")){let v=parseFloat(localStorage.getItem("wb_kl"));if(isNaN(v)||(v>=0.5&&v<=1.5))v=0.0;document.getElementById("k_low_in").value=v.toFixed(1);if(document.getElementById("man_kl_val"))document.getElementById("man_kl_val").innerText=(v>0?"+":"")+v.toFixed(1);}});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</script></body></html>
