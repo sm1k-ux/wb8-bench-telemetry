@@ -130,9 +130,9 @@ async function scanEsc(){
     try{ emergencyManStop(); toggleManConn(); }catch(e){}
     await new Promise(r=>setTimeout(r, 400));
   }
-  let st=document.getElementById("st"), btn=document.getElementById("scan_btn");
+  let st=document.getElementById("st"), mst=document.getElementById("man_st"), btn=document.getElementById("scan_btn");
   if(btn) btn.disabled=true;
-  if(st) st.innerText="Сканирование шины DroneCAN...";
+  if(st) st.innerText="Сканирование шины DroneCAN..."; if(mst) mst.innerText="Сканирование шины DroneCAN...";
   try{
     let r=await(await fetch("/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value})})).json();
     if(r.ok && r.escs && r.escs.length){
@@ -145,9 +145,9 @@ async function scanEsc(){
         if(r.escs.some(x=>String(x.idx)===prev2) && prev2!==s1.value) s2.value=prev2;
         else { let other=r.escs.find(x=>String(x.idx)!==s1.value); if(other) s2.value=String(other.idx); }
       } else { s2.value="-1"; }
-      if(st) st.innerText="Найдены регуляторы на шине: "+r.escs.map(x=>`ID ${x.idx} (${x.v})`).join(", ");
+      let msg="Найдены регуляторы на шине: "+r.escs.map(x=>`ID ${x.idx} (${x.v})`).join(", "); if(st) st.innerText=msg; if(mst) mst.innerText=msg;
     } else {
-      if(st) st.innerText="Ошибка сканирования: "+(r.err||"ESC не ответили");
+      let emsg="Ошибка сканирования: "+(r.err||"ESC не ответили"); if(st) st.innerText=emsg; if(mst) mst.innerText=emsg;
     }
   }catch(ex){
     if(st) st.innerText="Ошибка связи при поиске ESC: "+ex;
