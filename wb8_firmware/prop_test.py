@@ -370,7 +370,7 @@ def maybe_log():
             print(f"Ost:{rem:2d}s | {phase} | Tsel:{target_thrust:5.1f} Fakt:{filtered_thrust:5.1f} | Gaz:{actual_pct:4.1f}% | {esc_rpm:5d} RPM | {eff_g_w:.3f} g/W")
 
             last_t = elapsed
-            print(f"LIVE|{(last_t := elapsed):.2f}|{target_thrust:.2f}|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{esc_rpm}|{esc_volt:.2f}|{esc_temp:.1f}|{eff_g_w:.2f}|{esc1_rpm}|{esc1_curr:.2f}|{esc1_temp:.1f}|{esc2_rpm}|{esc2_curr:.2f}|{esc2_temp:.1f}", flush=True)
+            thr_low_v = globals().get("last_pct_low", actual_pct); thr_top_v = globals().get("last_pct_top", actual_pct); print(f"LIVE|{(last_t := elapsed):.2f}|{target_thrust:.2f}|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{esc_rpm}|{esc_volt:.2f}|{esc_temp:.1f}|{eff_g_w:.2f}|{esc1_rpm}|{esc1_curr:.2f}|{esc1_temp:.1f}|{esc2_rpm}|{esc2_curr:.2f}|{esc2_temp:.1f}|{thr_low_v:.1f}|{thr_top_v:.1f}", flush=True)
 
 
 node.add_handler(dronecan.uavcan.equipment.esc.Status, on_status)
