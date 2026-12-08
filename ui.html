@@ -415,7 +415,7 @@ function toggleManConn(){
   manWs.onopen=()=>{manArmed=true;document.getElementById("man_conn_btn").innerText="🔌 Отключить и снять армирование";document.getElementById("man_conn_btn").style.background="#475569";let mt=document.getElementById("mtype").value;manWs.send(JSON.stringify({act:"connect",ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,esc2_idx:document.getElementById("esc2_idx").value,k_low:document.getElementById("k_low_in").value,mtype:mt,max_c:document.getElementById("maxc_in").value,rev:(window.isRev?1:0),max_g:((appCfg&&appCfg.presets.find(x=>x.id===document.getElementById("m").value))?.max_g||-1),tune:(appCfg?appCfg.tuning[mt]:{})}));};
   manWs.onmessage=e=>{let m=JSON.parse(e.data);if(m.log){document.getElementById("man_st").innerText=m.log;return;}document.getElementById("mk_th").innerText=m.th.toFixed(1)+" Н";let cx=parseInt(document.getElementById("esc2_idx").value)>=0;
 let kl=parseFloat(document.getElementById("k_low_in").value);if(isNaN(kl))kl=0.0;
-let g1=Math.min(100,m.ga*kl).toFixed(1), g2=m.ga.toFixed(1);
+let g1=(m.ga_low!=null?m.ga_low:Math.max(0,Math.min(100,m.ga+kl*Math.pow(m.ga/50.0,1.6)))).toFixed(1), g2=m.ga.toFixed(1);
 let p1=Math.round((m.vl||0)*(m.cu1||0)), p2=Math.round((m.vl||0)*(m.cu2||0));
 document.getElementById("mk_ga").innerText=cx?`${g1}% / ${g2}%`:(m.ga.toFixed(1)+" %");
 document.getElementById("mk_rp").innerText=cx?`${m.rp1} / ${m.rp2}`:(m.rp+" RPM");
