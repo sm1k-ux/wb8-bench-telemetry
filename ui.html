@@ -419,14 +419,36 @@ function toggleManConn(){
   manWs=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws_manual"); manPts=[];
   manWs.onopen=()=>{manArmed=true;document.getElementById("man_conn_btn").innerText="🔌 Отключить и снять армирование";document.getElementById("man_conn_btn").style.background="#475569";let mt=document.getElementById("mtype").value;manWs.send(JSON.stringify({act:"connect",ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value,esc_idx:document.getElementById("esc_idx").value,esc2_idx:document.getElementById("esc2_idx").value,k_low:document.getElementById("k_low_in").value,mtype:mt,max_c:document.getElementById("maxc_in").value,rev:(window.isRev?1:0),max_g:((appCfg&&appCfg.presets.find(x=>x.id===document.getElementById("m").value))?.max_g||-1),tune:(appCfg?appCfg.tuning[mt]:{})}));};
   manWs.onmessage=e=>{let m=JSON.parse(e.data);if(m.log){document.getElementById("man_st").innerText=m.log;return;}document.getElementById("mk_th").innerText=m.th.toFixed(1)+" Н";let cx=parseInt(document.getElementById("esc2_idx").value)>=0;
-let kl=parseFloat(document.getElementById("k_low_in").value);if(isNaN(kl))kl=0.0;
-let g1=(m.ga_low!=null?m.ga_low:Math.max(0,Math.min(100,m.ga+kl*Math.pow(m.ga/50.0,1.6)))).toFixed(1), g2=m.ga.toFixed(1);
-let p1=Math.round((m.vl||0)*(m.cu1||0)), p2=Math.round((m.vl||0)*(m.cu2||0));
-document.getElementById("mk_ga").innerText=cx?`${g1}% / ${g2}%`:(m.ga.toFixed(1)+" %");
-document.getElementById("mk_rp").innerText=cx?`${m.rp1} / ${m.rp2}`:(m.rp+" RPM");
-document.getElementById("mk_cu").innerText=cx?`${m.cu.toFixed(2)} А (${m.cu1}/${m.cu2})`:(m.cu.toFixed(2)+" А");
-document.getElementById("mk_vl").innerText=cx?`${m.vl.toFixed(1)} В (${p1}/${p2} Вт)`:(m.vl.toFixed(1)+" В");
-document.getElementById("mk_tm").innerText=cx?`${m.tm1}° / ${m.tm2}°`:(m.tm.toFixed(1)+" °C");document.getElementById("mk_ef").innerText=m.ef.toFixed(1)+" г/Вт";if(m.qtel)for(let i=1;i<=4;i++){let e=document.getElementById("qesc_"+i)?.value,inf=e!=null?m.qtel[String(e)]:null,b=document.getElementById("qtel_"+i);if(b)b.innerText=inf?`${inf.rp} RPM | ${inf.cu.toFixed(2)} А | ${inf.tm.toFixed(1)}°C`:"0 RPM | 0.0 А | 0.0°C";}manPts.push(m);if(manPts.length>300)manPts.shift();drawManChart();};
+if(window.manMotorMode==="ind"){
+  let gs=[], rps=[], cus=[], tms=[], totCu=0;
+  for(let i=1;i<=4;i++){
+    let eid=document.getElementById("qesc_"+i)?.value;
+    let gVal=parseFloat(document.getElementById("qnum_"+i)?.value)||0;
+    let inf=(eid!=null && eid!=="-1" && m.qtel)?m.qtel[String(eid)]:null;
+    gs.push(eid==="-1"?"—":(gVal.toFixed(0)+"%"));
+    rps.push(inf?inf.rp:0);
+    let c=inf?inf.cu:0; cus.push(c.toFixed(2)); totCu+=c;
+    tms.push(inf?inf.tm.toFixed(1)+"°":"—");
+  }
+  let totW=Math.round((m.vl||0)*totCu);
+  let ef4=(totW>5 && m.th>0)?((m.th*1000.0/9.80665)/totW):0.0;
+  document.getElementById("mk_ga").innerText=gs.join(" / ");
+  document.getElementById("mk_rp").innerText=rps.join(" / ");
+  document.getElementById("mk_cu").innerText=`${totCu.toFixed(2)} А (${cus.join("/")})`;
+  document.getElementById("mk_vl").innerText=`${(m.vl||0).toFixed(1)} В (${totW} Вт)`;
+  document.getElementById("mk_tm").innerText=tms.join(" / ");
+  document.getElementById("mk_ef").innerText=ef4.toFixed(1)+" г/Вт";
+} else {
+  let kl=parseFloat(document.getElementById("k_low_in").value);if(isNaN(kl))kl=0.0;
+  let g1=(m.ga_low!=null?m.ga_low:Math.max(0,Math.min(100,m.ga+kl*Math.pow(m.ga/50.0,1.6)))).toFixed(1), g2=m.ga.toFixed(1);
+  let p1=Math.round((m.vl||0)*(m.cu1||0)), p2=Math.round((m.vl||0)*(m.cu2||0));
+  document.getElementById("mk_ga").innerText=cx?`${g1}% / ${g2}%`:(m.ga.toFixed(1)+" %");
+  document.getElementById("mk_rp").innerText=cx?`${m.rp1} / ${m.rp2}`:(m.rp+" RPM");
+  document.getElementById("mk_cu").innerText=cx?`${m.cu.toFixed(2)} А (${m.cu1}/${m.cu2})`:(m.cu.toFixed(2)+" А");
+  document.getElementById("mk_vl").innerText=cx?`${m.vl.toFixed(1)} В (${p1}/${p2} Вт)`:(m.vl.toFixed(1)+" В");
+  document.getElementById("mk_tm").innerText=cx?`${m.tm1}° / ${m.tm2}°`:(m.tm.toFixed(1)+" °C");
+  document.getElementById("mk_ef").innerText=m.ef.toFixed(1)+" г/Вт";
+}if(m.qtel)for(let i=1;i<=4;i++){let e=document.getElementById("qesc_"+i)?.value,inf=e!=null?m.qtel[String(e)]:null,b=document.getElementById("qtel_"+i);if(b)b.innerText=inf?`${inf.rp} RPM | ${inf.cu.toFixed(2)} А | ${inf.tm.toFixed(1)}°C`:"0 RPM | 0.0 А | 0.0°C";}manPts.push(m);if(manPts.length>300)manPts.shift();drawManChart();};
 }
 function updateSwitchStyles(){
   let tOn=document.getElementById("sw_thr").checked, pOn=document.getElementById("sw_pid").checked;
