@@ -550,6 +550,8 @@ try:
                     target_thrust = m_val
                     target_pct = max(GAS_MIN_PCT, min(GAS_MAX_PCT, pid_out))
                 else:
+                    quad_targets.clear()
+                    quad_current.clear()
                     target_thrust = 0.0
                     integral = 0.0
                     target_pct = 0.0
