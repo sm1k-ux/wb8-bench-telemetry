@@ -173,7 +173,7 @@ async def st():
 @app.post("/scan_esc")
 async def scan_esc(cfg: dict):
     ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f '[p]rop_test.py' 2>/dev/null; pkill -9 -f '[s]can_esc.py' 2>/dev/null; sleep 0.6; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 /root/scan_esc.py"
+    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f '[p]rop_test.py' 2>/dev/null; sleep 0.6; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 /root/scan_esc.py"
     try:
         ssh.connect(cfg.get("ip","10.200.200.1"), username="root", password=cfg.get("pwd","wirenboard"), timeout=5)
         sftp = ssh.open_sftp()
