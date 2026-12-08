@@ -285,7 +285,13 @@ K_LOW = float(getattr(args, "k_low", 1.0))
 esc1_rpm, esc1_curr, esc1_temp = 0, 0.0, 0.0
 esc2_rpm, esc2_curr, esc2_temp = 0, 0.0, 0.0
 
+all_esc_tel = {}
 def on_status(event):
+    try:
+        _m = event.message
+        _t = (_m.temperature - 273.15) if _m.temperature > 150 else _m.temperature
+        all_esc_tel[int(_m.esc_index)] = (int(_m.rpm), round(float(_m.current), 2), round(float(_t), 1))
+    except Exception: pass
     global abort_reason, esc_rpm, esc_volt, esc_curr, esc_temp, last_t, K_LOW
     global esc1_rpm, esc1_curr, esc1_temp, esc2_rpm, esc2_curr, esc2_temp
     m = event.message
@@ -370,26 +376,35 @@ def maybe_log():
             print(f"Ost:{rem:2d}s | {phase} | Tsel:{target_thrust:5.1f} Fakt:{filtered_thrust:5.1f} | Gaz:{actual_pct:4.1f}% | {esc_rpm:5d} RPM | {eff_g_w:.3f} g/W")
 
             last_t = elapsed
-            thr_low_v = globals().get("last_pct_low", actual_pct); thr_top_v = globals().get("last_pct_top", actual_pct); print(f"LIVE|{(last_t := elapsed):.2f}|{target_thrust:.2f}|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{esc_rpm}|{esc_volt:.2f}|{esc_temp:.1f}|{eff_g_w:.2f}|{esc1_rpm}|{esc1_curr:.2f}|{esc1_temp:.1f}|{esc2_rpm}|{esc2_curr:.2f}|{esc2_temp:.1f}|{thr_low_v:.1f}|{thr_top_v:.1f}", flush=True)
+            thr_low_v = globals().get("last_pct_low", actual_pct); thr_top_v = globals().get("last_pct_top", actual_pct); print(f"LIVE|{(last_t := elapsed):.2f}|{target_thrust:.2f}|{filtered_thrust:.2f}|{esc_curr:.2f}|{actual_pct:.1f}|{esc_rpm}|{esc_volt:.2f}|{esc_temp:.1f}|{eff_g_w:.2f}|{esc1_rpm}|{esc1_curr:.2f}|{esc1_temp:.1f}|{esc2_rpm}|{esc2_curr:.2f}|{esc2_temp:.1f}|{thr_low_v:.1f}|{thr_top_v:.1f}|QTEL:" + ",".join(f"{k}:{v[0]}:{v[1]}:{v[2]}" for k,v in sorted(all_esc_tel.items())), flush=True)
 
 
 node.add_handler(dronecan.uavcan.equipment.esc.Status, on_status)
 
+quad_targets = {}; quad_current = {}
 def send_throttle_pct(pct):
     pct = max(0.0, min(100.0, float(pct)))
     try:
         node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=255))
-        if ESC2_INDEX >= 0 and ESC2_INDEX != ESC_INDEX:
+        if quad_targets:
+            max_i = max([ESC_INDEX] + [k for k in quad_targets.keys() if k >= 0])
+            cmds = [0] * (max_i + 1)
+            for idx, tgt in quad_targets.items():
+                if idx < 0: continue
+                cur = quad_current.get(idx, 0.0); step = MAX_SLEW_RATE / CMD_HZ
+                cur = min(tgt, cur + step) if tgt > cur else max(tgt, cur - step * 1.5)
+                if tgt <= 0.0 and cur < 1.0: cur = 0.0
+                quad_current[idx] = cur
+                cmds[idx] = int((max(0.0, min(100.0, cur)) / 100.0) * 8191) if cur > 0.0 else 0
+        elif ESC2_INDEX >= 0 and ESC2_INDEX != ESC_INDEX:
             cmds = list((0,) * (max(ESC_INDEX, ESC2_INDEX) + 1))
             if pct > 0.0:
                 cmds[ESC_INDEX] = int((max(0.0, min(100.0, pct + K_LOW * ((pct / 50.0) ** 1.6))) / 100.0) * 8191)
                 cmds[ESC2_INDEX] = int((pct / 100.0) * 8191)
         else:
-            raw = int((pct / 100.0) * 8191)
-            cmds = list((0,) * ESC_INDEX + (raw,))
+            raw = int((pct / 100.0) * 8191); cmds = list((0,) * ESC_INDEX + (raw,))
         node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
-    except Exception:
-        pass
+    except Exception: pass
 
 def safe_spin(dt):
 
@@ -517,14 +532,20 @@ try:
                 except Exception:
                     m_parts = ["off", "0"]
                 m_kind = m_parts.pop(0) if m_parts else "off"
-                m_val = float(m_parts.pop(0)) if m_parts else 0.0
+                m_val_str = m_parts.pop(0) if m_parts else "0"
+                try: m_val = float(m_val_str)
+                except Exception: m_val = 0.0
                 _m_cap = float(m_parts.pop(0)) if m_parts else 95.0
                 if m_parts:
                     try: K_LOW = max(0.5, min(1.5, float(m_parts.pop(0))))
                     except Exception: pass
-                if m_kind == "throttle" and m_val > 0.0:
-                    target_thrust = m_val
-                    target_pct = max(0.0, min(GAS_MAX_PCT, m_val))
+                if m_kind == "quad":
+                    quad_targets.clear()
+                    for pr in m_val_str.split(","):
+                        if ":" in pr: _qi, _qp = pr.split(":", 1); quad_targets[int(_qi)] = max(0.0, min(GAS_MAX_PCT, float(_qp)))
+                    target_pct = max(quad_targets.values()) if quad_targets else 0.0; target_thrust = target_pct
+                elif m_kind == "throttle" and m_val > 0.0:
+                    quad_targets.clear(); quad_current.clear(); target_thrust = m_val; target_pct = max(0.0, min(GAS_MAX_PCT, m_val))
                 elif m_kind == "thrust" and m_val > 0.5:
                     target_thrust = m_val
                     target_pct = max(GAS_MIN_PCT, min(GAS_MAX_PCT, pid_out))

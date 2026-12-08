@@ -246,7 +246,12 @@ async def ws_manual(ws: WebSocket):
                             ph_str = "MAN_PID" if last_state.get("k") == "thrust" else ("MAN_THR" if last_state.get("k") == "throttle" else "MAN_IDLE")
                             man_lines.append(f"{float(ts_s):.2f},{ph_str},{float(tg_s):.1f},{ga_f:.1f},{int(float(rp_s))},{float(vl_s):.2f},{float(cu_s):.2f},{float(th_s):.2f},0.0,{float(tm_s):.1f},{float(ef_s):.2f},{kl_f:.2f},{g_low:.1f},{ga_f:.1f},{rp1},{rp2},{cu1:.2f},{cu2:.2f},{tm1:.1f},{tm2:.1f}")
                             last_csv["txt"] = "\n".join(man_lines) + "\n"
-                            g_low_live = round(float(parts[16]), 1) if len(parts)>16 else g_low; g_top_live = round(float(parts[17]), 1) if len(parts)>17 else ga_f; await ws.send_json({"t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":g_top_live,"ga_low":g_low_live,"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s),"rp1":rp1,"cu1":cu1,"tm1":tm1,"rp2":rp2,"cu2":cu2,"tm2":tm2})
+                            qtel={}
+                            for _pt in parts[16:]:
+                                if _pt.startswith("QTEL:"):
+                                    for _it in _pt[5:].split(","):
+                                        if _it.count(":")==3: _qi,_qr,_qc,_qt=_it.split(":"); qtel[_qi]={"rp":int(float(_qr)),"cu":float(_qc),"tm":float(_qt)}
+                            g_low_live=round(float(parts[16]),1) if (len(parts)>16 and not parts[16].startswith("QTEL:")) else g_low; g_top_live=round(float(parts[17]),1) if (len(parts)>17 and not parts[17].startswith("QTEL:")) else ga_f; await ws.send_json({"t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":g_top_live,"ga_low":g_low_live,"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s),"rp1":rp1,"cu1":cu1,"tm1":tm1,"rp2":rp2,"cu2":cu2,"tm2":tm2,"qtel":qtel})
                     elif ls:
                         await ws.send_json({"log": ls})
                 await asyncio.sleep(0.02)
@@ -265,6 +270,9 @@ async def ws_manual(ws: WebSocket):
             if act == "connect" and not running:
                 running = True
                 asyncio.create_task(run_wb_loop(msg))
+            elif act == "quad" and running:
+                try: last_state.update({"k":"quad","v":0}); ssh.exec_command(f"printf 'quad|{msg.get('pairs','')}\n' > /tmp/wb_manual_cmd.txt")
+                except Exception: pass
             elif act == "cmd" and running:
                 try:
                     k, v, cap = msg.get("kind", "off"), float(msg.get("val", 0)), float(msg.get("cap", 95))
