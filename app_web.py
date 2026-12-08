@@ -246,7 +246,7 @@ async def ws_manual(ws: WebSocket):
                             ph_str = "MAN_PID" if last_state.get("k") == "thrust" else ("MAN_THR" if last_state.get("k") == "throttle" else "MAN_IDLE")
                             man_lines.append(f"{float(ts_s):.2f},{ph_str},{float(tg_s):.1f},{ga_f:.1f},{int(float(rp_s))},{float(vl_s):.2f},{float(cu_s):.2f},{float(th_s):.2f},0.0,{float(tm_s):.1f},{float(ef_s):.2f},{kl_f:.2f},{g_low:.1f},{ga_f:.1f},{rp1},{rp2},{cu1:.2f},{cu2:.2f},{tm1:.1f},{tm2:.1f}")
                             last_csv["txt"] = "\n".join(man_lines) + "\n"
-                            await ws.send_json({"t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":ga_f,"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s),"rp1":rp1,"cu1":cu1,"tm1":tm1,"rp2":rp2,"cu2":cu2,"tm2":tm2})
+                            g_low_live = round(float(parts[16]), 1) if len(parts)>16 else g_low; g_top_live = round(float(parts[17]), 1) if len(parts)>17 else ga_f; await ws.send_json({"t":float(ts_s),"tg":float(tg_s),"th":float(th_s),"cu":float(cu_s),"ga":g_top_live,"ga_low":g_low_live,"rp":int(float(rp_s)),"vl":float(vl_s),"tm":float(tm_s),"ef":float(ef_s),"rp1":rp1,"cu1":cu1,"tm1":tm1,"rp2":rp2,"cu2":cu2,"tm2":tm2})
                     elif ls:
                         await ws.send_json({"log": ls})
                 await asyncio.sleep(0.02)
