@@ -387,7 +387,7 @@ def send_throttle_pct(pct):
     try:
         node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=255))
         if quad_targets:
-            max_i = max([ESC_INDEX] + [k for k in quad_targets.keys() if k >= 0])
+            max_i = max([7, ESC_INDEX] + [k for k in quad_targets.keys() if k >= 0])
             cmds = [0] * (max_i + 1)
             for idx, tgt in quad_targets.items():
                 if idx < 0: continue
@@ -397,12 +397,12 @@ def send_throttle_pct(pct):
                 quad_current[idx] = cur
                 cmds[idx] = int((max(0.0, min(100.0, cur)) / 100.0) * 8191) if cur > 0.0 else 0
         elif ESC2_INDEX >= 0 and ESC2_INDEX != ESC_INDEX:
-            cmds = list((0,) * (max(ESC_INDEX, ESC2_INDEX) + 1))
+            cmds = list((0,) * (max(7, ESC_INDEX, ESC2_INDEX) + 1))
             if pct > 0.0:
                 cmds[ESC_INDEX] = int((max(0.0, min(100.0, pct + K_LOW * ((pct / 50.0) ** 1.6))) / 100.0) * 8191)
                 cmds[ESC2_INDEX] = int((pct / 100.0) * 8191)
         else:
-            raw = int((pct / 100.0) * 8191); cmds = list((0,) * ESC_INDEX + (raw,))
+            raw = int((pct / 100.0) * 8191); cmds = [0] * max(8, ESC_INDEX + 1); cmds[ESC_INDEX] = raw
         node.broadcast(dronecan.uavcan.equipment.esc.RawCommand(cmd=cmds))
     except Exception: pass
 
@@ -633,7 +633,7 @@ try:
         while (time.monotonic() - t_cd0) < cd_sec:
             rem = max(0.0, 1.0 - ((time.monotonic() - t_cd0) / cd_sec))
             actual_pct = cd_start * rem
-            cmds = list((0,) * (ESC_INDEX + 1))
+            cmds = [0] * max(8, ESC_INDEX + 1)
             cmds[ESC_INDEX] = int(round((actual_pct / 100.0) * 8191.0))
             try:
                 node.broadcast(dronecan.uavcan.equipment.safety.ArmingStatus(status=1))
