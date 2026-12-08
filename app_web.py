@@ -173,12 +173,11 @@ async def st():
 @app.post("/scan_esc")
 async def scan_esc(cfg: dict):
     ssh = paramiko.SSHClient(); ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f '[p]rop_test.py' 2>/dev/null; sleep 0.8; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 /root/scan_esc.py"
+    cmd = "systemctl stop dronecan-bridge.service; pkill -9 -f '[p]rop_test.py' 2>/dev/null; pkill -9 -f '[s]can_esc.py' 2>/dev/null; sleep 0.6; PYTHONPATH=/usr/local/lib/python3.9/dist-packages:/usr/lib/python3/dist-packages /usr/bin/python3 /root/scan_esc.py"
     try:
         ssh.connect(cfg.get("ip","10.200.200.1"), username="root", password=cfg.get("pwd","wirenboard"), timeout=5)
         sftp = ssh.open_sftp()
-        with sftp.open("/root/scan_esc.py", "w") as rf:
-            rf.write('import os, time, serial, dronecan\ntry:\n    s = serial.Serial("/dev/ttyACM0", 1000000, timeout=0.1)\n    s.write(b"\\\\r\\\\rC\\\\r"); time.sleep(0.15); s.close()\nexcept Exception:\n    pass\nn = dronecan.make_node("/dev/ttyACM0", node_id=126, bitrate=1000000, baudrate=1000000)\ndronecan.load_dsdl()\nfound = {}\ndef cb(e):\n    found.update({e.message.esc_index: (e.transfer.source_node_id, round(e.message.voltage, 1))})\nn.add_handler(dronecan.uavcan.equipment.esc.Status, cb)\nt0 = time.time()\nwhile time.time() - t0 < 2.2:\n    try: n.spin(0.05)\n    except Exception: pass\nitems = []\nfor k, val in sorted(found.items()):\n    nid, vlt = val\n    items.append(f"{k}:{nid}:{vlt}V")\nprint("FOUND:" + ",".join(items), flush=True)\nos._exit(0)\n')
+        sftp.put("wb8_firmware/scan_esc.py", "/root/scan_esc.py")
         sftp.close()
         _, stdout, stderr = ssh.exec_command(cmd)
         out = stdout.read().decode("utf-8", errors="ignore")

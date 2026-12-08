@@ -134,7 +134,7 @@ async function scanEsc(){
   if(btn) btn.disabled=true;
   if(st) st.innerText="Сканирование шины DroneCAN..."; if(mst) mst.innerText="Сканирование шины DroneCAN...";
   try{
-    let r=await(await fetch("/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value})})).json();
+    let r=await(await fetch("/scan_esc",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ip:document.getElementById("ip").value,pwd:document.getElementById("pwd").value})})).json();
     if(r.ok && r.escs && r.escs.length){
       let s1=document.getElementById("esc_idx"), s2=document.getElementById("esc2_idx");
       let prev1=s1.value, prev2=s2.value;
